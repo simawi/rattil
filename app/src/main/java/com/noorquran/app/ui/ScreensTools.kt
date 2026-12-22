@@ -30,6 +30,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Mosque
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Remove
@@ -45,6 +48,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -594,6 +599,153 @@ fun KhatmahScreen(vm: AppViewModel) {
 
 // ---------------- Adhkar ----------------
 
+
+/** Arabic Hisn al-Muslim chapter titles (own translation of the chapter
+ *  names; entry texts remain verbatim from the licensed source). */
+private val ADHKAR_TITLES_AR: List<String> = listOf(
+    "أذكار الاستيقاظ من النوم",
+    "دعاء لبس الثوب",
+    "دعاء لبس الثوب الجديد",
+    "الدعاء لمن لبس ثوبًا جديدًا",
+    "ما يقول إذا وضع ثوبه",
+    "دعاء دخول الخلاء",
+    "دعاء الخروج من الخلاء",
+    "الذكر قبل الوضوء",
+    "الذكر بعد الفراغ من الوضوء",
+    "الذكر عند الخروج من المنزل",
+    "الذكر عند دخول المنزل",
+    "دعاء الذهاب إلى المسجد",
+    "دعاء دخول المسجد",
+    "دعاء الخروج من المسجد",
+    "أذكار الأذان",
+    "دعاء الاستفتاح",
+    "دعاء الركوع",
+    "دعاء الرفع من الركوع",
+    "دعاء السجود",
+    "دعاء الجلسة بين السجدتين",
+    "دعاء سجود التلاوة",
+    "التشهد",
+    "الصلاة على النبي بعد التشهد",
+    "الدعاء بعد التشهد الأخير قبل السلام",
+    "الأذكار بعد السلام من الصلاة",
+    "دعاء صلاة الاستخارة",
+    "أذكار الصباح والمساء",
+    "أذكار النوم",
+    "الدعاء إذا تقلّب ليلًا",
+    "دعاء الفزع في النوم والوحشة",
+    "ما يفعل من رأى الرؤيا أو الحلم",
+    "دعاء قنوت الوتر",
+    "الذكر عقب السلام من الوتر",
+    "دعاء الهم والحزن",
+    "دعاء الكرب",
+    "دعاء لقاء العدو وذوي السلطان",
+    "دعاء من خاف ظلم السلطان",
+    "الدعاء على العدو",
+    "ما يقول من خاف قومًا",
+    "دعاء من أصابه شك في الإيمان",
+    "دعاء قضاء الدين",
+    "دعاء الوسوسة في الصلاة والقراءة",
+    "دعاء من استصعب عليه أمر",
+    "ما يقول ويفعل من أذنب ذنبًا",
+    "دعاء طرد الشيطان ووساوسه",
+    "الدعاء حينما يقع ما لا يرضاه أو يُغلب على أمره",
+    "تهنئة المولود له وجوابه",
+    "ما يعوّذ به الأولاد",
+    "الدعاء للمريض في عيادته",
+    "فضل عيادة المريض",
+    "دعاء المريض الذي يئس من حياته",
+    "تلقين المحتضر",
+    "دعاء من أصيب بمصيبة",
+    "الدعاء عند إغماض الميت",
+    "الدعاء للميت في صلاة الجنازة",
+    "الدعاء للفرط في صلاة الجنازة",
+    "دعاء التعزية",
+    "الدعاء عند إدخال الميت القبر",
+    "الدعاء بعد دفن الميت",
+    "دعاء زيارة القبور",
+    "دعاء الريح",
+    "دعاء الرعد",
+    "من أدعية الاستسقاء",
+    "الدعاء إذا نزل المطر",
+    "الذكر بعد نزول المطر",
+    "من أدعية الاستصحاء",
+    "دعاء رؤية الهلال",
+    "الدعاء عند إفطار الصائم",
+    "الدعاء قبل الطعام",
+    "الدعاء عند الفراغ من الطعام",
+    "دعاء الضيف لصاحب الطعام",
+    "الدعاء لمن سقاه أو أراد سقيه",
+    "الدعاء إذا أفطر عند أهل بيت",
+    "دعاء الصائم إذا حضر الطعام ولم يفطر",
+    "ما يقول الصائم إذا سابّه أحد",
+    "الدعاء عند رؤية باكورة الثمر",
+    "دعاء العطاس",
+    "ما يقال للكافر إذا عطس فحمد الله",
+    "الدعاء للمتزوج",
+    "دعاء المتزوج وشراء الدابة",
+    "الدعاء قبل إتيان الأهل",
+    "دعاء الغضب",
+    "دعاء من رأى مبتلى",
+    "ما يقال في المجلس",
+    "كفارة المجلس",
+    "الدعاء لمن قال غفر الله لك",
+    "الدعاء لمن صنع إليك معروفًا",
+    "ما يعصم الله به من الدجال",
+    "الدعاء لمن قال إني أحبك في الله",
+    "الدعاء لمن عرض عليك ماله",
+    "الدعاء لمن أقرض عند القضاء",
+    "دعاء الخوف من الشرك",
+    "الدعاء لمن قال بارك الله فيك",
+    "دعاء كراهية الطيرة",
+    "دعاء ركوب الدابة",
+    "دعاء السفر",
+    "دعاء دخول القرية أو البلدة",
+    "دعاء دخول السوق",
+    "الدعاء إذا تعس المركوب",
+    "دعاء المسافر للمقيم",
+    "دعاء المقيم للمسافر",
+    "التكبير والتسبيح في سير السفر",
+    "دعاء المسافر إذا أسحر",
+    "الدعاء إذا نزل منزلًا في سفر أو غيره",
+    "ذكر الرجوع من السفر",
+    "ما يقول من أتاه أمر يسره أو يكرهه",
+    "فضل الصلاة على النبي صلى الله عليه وسلم",
+    "إفشاء السلام",
+    "كيف يرد السلام على الكافر إذا سلم",
+    "الدعاء عند سماع صياح الديك ونهيق الحمار",
+    "دعاء نباح الكلاب بالليل",
+    "الدعاء لمن سببته",
+    "ما يقول المسلم إذا مدح المسلم",
+    "ما يقول المسلم إذا زُكّي",
+    "كيف يلبي المحرم في الحج أو العمرة",
+    "التكبير إذا أتى الركن الأسود",
+    "الدعاء بين الركن اليماني والحجر الأسود",
+    "الدعاء عند الوقوف على الصفا والمروة",
+    "الدعاء يوم عرفة",
+    "الذكر عند المشعر الحرام",
+    "التكبير عند رمي الجمار مع كل حصاة",
+    "دعاء التعجب والأمر السار",
+    "ما يفعل من أتاه أمر يسره",
+    "ما يقول من أحس وجعًا في جسده",
+    "دعاء من خشي أن يصيب شيئًا بعينه",
+    "ما يقال عند الفزع",
+    "ما يقول عند الذبح أو النحر",
+    "ما يقول لرد كيد مردة الشياطين",
+    "الاستغفار والتوبة",
+    "فضل التسبيح والتحميد والتهليل والتكبير",
+    "كيف كان النبي يسبح",
+    "من أنواع الخير والآداب الجامعة"
+)
+
+fun adhkarTitleAr(chapter: Int): String =
+    ADHKAR_TITLES_AR.getOrNull(chapter - 1) ?: "الباب ${arabicDigits(chapter)}"
+
+private data class AdhkarCategory(
+    val title: String, val subtitle: String, val chapter: Int,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val gradient: List<Color>
+)
+
 @Composable
 fun AdhkarScreen(vm: AppViewModel) {
     val adhkar by vm.adhkarData.collectAsState()
@@ -605,27 +757,92 @@ fun AdhkarScreen(vm: AppViewModel) {
                 subtitle = "٢٦٧ ذكرًا في ١٣٢ بابًا • يعمل دون إنترنت"
             )
         }
-        // Morning / evening hero cards (chapter 27 in the source data
-        // combines both; each card opens that chapter).
+        // Featured colourful categories (reference style, own palette),
+        // each opening its real Hisn al-Muslim chapter.
         item {
+            val categories = listOf(
+                AdhkarCategory(
+                    "أذكار الصباح", "حصن المسلم • الباب ٢٧", 27, Icons.Filled.WbSunny,
+                    listOf(Color(0xFF14477D), Color(0xFF2E8BC7))
+                ),
+                AdhkarCategory(
+                    "أذكار المساء", "حصن المسلم • الباب ٢٧", 27, Icons.Filled.NightsStay,
+                    listOf(Color(0xFF4A2A7A), Color(0xFF8E5BC7))
+                ),
+                AdhkarCategory(
+                    "أذكار بعد الصلاة", "الأذكار بعد السلام • الباب ٢٥", 25,
+                    Icons.Filled.Favorite,
+                    listOf(Color(0xFF14532D), Color(0xFF2E9E5B))
+                ),
+                AdhkarCategory(
+                    "أذكار النوم", "قبل النوم • الباب ٢٨", 28, Icons.Filled.Bedtime,
+                    listOf(Color(0xFF8A1458), Color(0xFFD63384))
+                ),
+                AdhkarCategory(
+                    "أذكار المسجد", "دخول المسجد • الباب ١٣", 13, Icons.Filled.Mosque,
+                    listOf(Color(0xFF9A4A08), Color(0xFFF08C1E))
+                ),
+                AdhkarCategory(
+                    "أذكار الاستيقاظ", "عند الاستيقاظ • الباب ١", 1, Icons.Filled.Alarm,
+                    listOf(Color(0xFF0B5A5E), Color(0xFF17A2A8))
+                ),
+                AdhkarCategory(
+                    "أدعية قرآنية", "دعاء الوسوسة في القراءة • الباب ٤٢", 42,
+                    Icons.Filled.MenuBook,
+                    listOf(Color(0xFF7A5A08), Color(0xFFD9A91E))
+                ),
+                AdhkarCategory(
+                    "أدعية مأثورة", "فضل الذكر • الباب ١٣٠", 130, Icons.Filled.Star,
+                    listOf(Color(0xFF0A3A2B), Color(0xFF17877B))
+                )
+            )
             Column(
                 Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                AdhkarHeroCard(
-                    title = "أذكار الصباح",
-                    subtitle = "باب أذكار الصباح والمساء من حصن المسلم",
-                    icon = Icons.Filled.WbSunny,
-                    gradient = listOf(Color(0xFF0E4D4A), Color(0xFF17877B)),
-                    onClick = { vm.navigate(Screen.AdhkarChapter(27)) }
-                )
-                AdhkarHeroCard(
-                    title = "أذكار المساء",
-                    subtitle = "باب أذكار الصباح والمساء من حصن المسلم",
-                    icon = Icons.Filled.NightsStay,
-                    gradient = listOf(Color(0xFF0A3A2B), Color(0xFF123B2A)),
-                    onClick = { vm.navigate(Screen.AdhkarChapter(27)) }
-                )
+                for (row in categories.chunked(2)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for (category in row) {
+                            Box(
+                                Modifier.weight(1f).height(132.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(Brush.linearGradient(category.gradient))
+                                    .clickable {
+                                        vm.navigate(
+                                            Screen.AdhkarChapter(category.chapter)
+                                        )
+                                    }
+                                    .padding(14.dp)
+                            ) {
+                                Column {
+                                    Box(
+                                        Modifier.size(48.dp).clip(CircleShape)
+                                            .background(Ivory.copy(alpha = 0.20f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            category.icon,
+                                            contentDescription = category.title,
+                                            tint = Ivory, modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        category.title, color = Ivory,
+                                        fontFamily = AmiriQuranFamily,
+                                        fontWeight = FontWeight.Bold, fontSize = 19.sp,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        category.subtitle,
+                                        color = Ivory.copy(alpha = 0.88f),
+                                        fontSize = 11.sp, maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Text(
                 "كل أبواب حصن المسلم", fontWeight = FontWeight.Bold, fontSize = 17.sp,
@@ -666,18 +883,10 @@ fun AdhkarScreen(vm: AppViewModel) {
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                if (chapter.number == 27) {
-                                    "أذكار الصباح والمساء"
-                                } else {
-                                    "الباب ${arabicDigits(chapter.number)}"
-                                },
+                                adhkarTitleAr(chapter.number),
                                 color = Ivory, fontFamily = AmiriQuranFamily,
-                                fontWeight = FontWeight.Bold, fontSize = 19.sp,
-                                maxLines = 1
-                            )
-                            Text(
-                                chapter.title, color = Ivory.copy(alpha = 0.85f),
-                                fontSize = 11.sp, maxLines = 2, lineHeight = 15.sp
+                                fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                                maxLines = 2, lineHeight = 22.sp
                             )
                             Spacer(Modifier.weight(1f))
                             Text(
@@ -695,8 +904,8 @@ fun AdhkarScreen(vm: AppViewModel) {
             Text(
                 "المصدر: OpenDua dataset v0.0.5 (opendua.org) — حصن المسلم " +
                     "لسعيد بن علي بن وهف القحطاني، بترخيص CC BY 4.0. " +
-                    "النصوص كما في المصدر دون تغيير، وعناوين الأبواب كما في " +
-                    "المصدر (بالإنجليزية).",
+                    "النصوص كما في المصدر دون تغيير، وعناوين الأبواب مترجمة " +
+                    "إلى العربية.",
                 modifier = Modifier.padding(16.dp), fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -766,10 +975,9 @@ fun AdhkarChapterScreen(vm: AppViewModel, chapterNumber: Int) {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             ScreenHeader(
-                if (chapterNumber == 27) "أذكار الصباح والمساء"
-                else "الباب ${arabicDigits(chapterNumber)}",
+                adhkarTitleAr(chapterNumber),
                 onBack = { vm.back() },
-                subtitle = chapter?.title
+                subtitle = "حصن المسلم • الباب ${arabicDigits(chapterNumber)}"
             )
         }
         if (adhkar == null) {
@@ -1034,6 +1242,12 @@ fun SettingsScreen(vm: AppViewModel) {
         ).show()
     }
 
+    val chipColors = FilterChipDefaults.filterChipColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        labelColor = MaterialTheme.colorScheme.onSurface,
+        selectedContainerColor = Emerald,
+        selectedLabelColor = GoldSoft
+    )
     LazyColumn(Modifier.fillMaxSize()) {
         item { ScreenHeader("الإعدادات", onBack = { vm.back() }) }
         item {
@@ -1047,7 +1261,8 @@ fun SettingsScreen(vm: AppViewModel) {
                                 FilterChip(
                                     selected = vm.themeMode == value,
                                     onClick = { vm.putSetting("theme", value) },
-                                    label = { Text(label) }
+                                    label = { Text(label, fontWeight = FontWeight.Bold) },
+                                    colors = chipColors
                                 )
                             }
                     }
@@ -1073,14 +1288,14 @@ fun SettingsScreen(vm: AppViewModel) {
                         FilterChip(
                             selected = vm.readerFont == READER_FONT_AMIRI,
                             onClick = { vm.putSetting("reader_font", READER_FONT_AMIRI) },
-                            label = { Text("أميري قرآن") }
+                            label = { Text("أميري قرآن", fontWeight = FontWeight.Bold) }, colors = chipColors
                         )
                         FilterChip(
                             selected = vm.readerFont == READER_FONT_SCHEHERAZADE,
                             onClick = {
                                 vm.putSetting("reader_font", READER_FONT_SCHEHERAZADE)
                             },
-                            label = { Text("شهرزاد الجديد") }
+                            label = { Text("شهرزاد الجديد", fontWeight = FontWeight.Bold) }, colors = chipColors
                         )
                     }
                     Spacer(Modifier.height(16.dp))
@@ -1091,8 +1306,23 @@ fun SettingsScreen(vm: AppViewModel) {
                     Slider(
                         value = vm.mushafZoom,
                         onValueChange = { vm.putSetting("mushaf_zoom", "$it") },
-                        valueRange = 0.8f..1.3f, steps = 9
+                        valueRange = 0.8f..1.3f, steps = 9,
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(horizontal = 10.dp),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Gold,
+                            activeTrackColor = EmeraldLight,
+                            inactiveTrackColor =
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
                     )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("٨٠٪", fontSize = 11.sp)
+                        Text("١٣٠٪", fontSize = 11.sp)
+                    }
                     Text(
                         vm.basmala, fontFamily = readerFontFamily(vm.readerFont),
                         fontSize = (24f * vm.mushafZoom).sp,
@@ -1107,8 +1337,56 @@ fun SettingsScreen(vm: AppViewModel) {
                     Slider(
                         value = vm.fontSizeSp,
                         onValueChange = { vm.putSetting("font_size", "${it.toInt()}") },
-                        valueRange = 18f..44f, steps = 25
+                        valueRange = 18f..44f, steps = 25,
+                        modifier = Modifier.fillMaxWidth()
+                            .padding(horizontal = 10.dp),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Gold,
+                            activeTrackColor = EmeraldLight,
+                            inactiveTrackColor =
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                        )
                     )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("١٨", fontSize = 11.sp)
+                        Text("٤٤", fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    // Live preview: page style + font + both sizes apply here
+                    // immediately, exactly as they will in the Mushaf.
+                    val nightPreview = when (vm.readerTheme) {
+                        "night" -> true
+                        "paper" -> false
+                        else -> vm.themeMode == "dark"
+                    }
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                if (nightPreview) Color(0xFF0E1F17)
+                                else Color(0xFFFBF6E9)
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                "معاينة مباشرة", fontSize = 11.sp,
+                                color = if (nightPreview) GoldSoft else Emerald,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                vm.basmala,
+                                fontFamily = readerFontFamily(vm.readerFont),
+                                fontSize = (vm.fontSizeSp * vm.mushafZoom).sp,
+                                lineHeight = (vm.fontSizeSp * vm.mushafZoom * 1.8f).sp,
+                                color = if (nightPreview) Ivory else Ink,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                 }
             }
         }

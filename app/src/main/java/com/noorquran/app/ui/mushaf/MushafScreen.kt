@@ -10,8 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -253,12 +251,10 @@ fun MushafScreen(vm: AppViewModel, startPage: Int, startSurah: Int = 0, startAya
     var previousSettledPage by remember { mutableIntStateOf(startPage.coerceIn(1, 604)) }
 
     // Pinch zoom (visual transform; settings zoom reflows the text).
+    // Two-finger only, so single-finger page swipes are never distorted
+    // or squeezed by a competing transform gesture.
     var pinchScale by remember { mutableFloatStateOf(1f) }
     var pinchOffset by remember { mutableStateOf(Offset.Zero) }
-    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
-        pinchScale = (pinchScale * zoomChange).coerceIn(1f, 3.5f)
-        pinchOffset = if (pinchScale <= 1.01f) Offset.Zero else pinchOffset + panChange
-    }
 
     // Keep screen on + brightness while reading.
     val activity = context as? Activity
@@ -346,7 +342,40 @@ fun MushafScreen(vm: AppViewModel, startPage: Int, startSurah: Int = 0, startAya
                     translationX = pinchOffset.x
                     translationY = pinchOffset.y
                 }
-                .transformable(transformState),
+                .pointerInput(Unit) {
+                    // Two-finger pinch only: single-finger events are left
+                    // untouched for the pager, so page turns never squeeze.
+                    awaitPointerEventScope {
+                        var previousDistance = 0f
+                        var previousCentroid = Offset.Zero
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.size >= 2) {
+                                val centroid = pressed
+                                    .fold(Offset.Zero) { acc, c -> acc + c.position } /
+                                    pressed.size.toFloat()
+                                val distance = (pressed[0].position -
+                                    pressed[1].position).getDistance()
+                                if (previousDistance > 0f && distance > 0f) {
+                                    pinchScale = (pinchScale *
+                                        (distance / previousDistance))
+                                        .coerceIn(1f, 3.5f)
+                                    pinchOffset = if (pinchScale <= 1.01f) {
+                                        Offset.Zero
+                                    } else {
+                                        pinchOffset + (centroid - previousCentroid)
+                                    }
+                                }
+                                previousDistance = distance
+                                previousCentroid = centroid
+                                pressed.forEach { it.consume() }
+                            } else {
+                                previousDistance = 0f
+                            }
+                        }
+                    }
+                },
             userScrollEnabled = pinchScale <= 1.02f,
             beyondViewportPageCount = 1
         ) { index ->
@@ -1514,6 +1543,45 @@ private fun JumpDialog(
 // Ayah actions bottom sheet
 // ---------------------------------------------------------------------------
 
+
+@Composable
+private fun AyahActionButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+    tint: Color? = null,
+    onClick: () -> Unit
+) {
+    val content: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                icon, contentDescription = label,
+                tint = tint ?: if (filled) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                label, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, softWrap = false, textAlign = TextAlign.Center
+            )
+        }
+    }
+    if (filled) {
+        Button(
+            onClick = onClick, modifier = modifier.height(62.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)
+        ) { content() }
+    } else {
+        OutlinedButton(
+            onClick = onClick, modifier = modifier.height(62.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)
+        ) { content() }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AyahActionsSheet(
@@ -1565,82 +1633,51 @@ private fun AyahActionsSheet(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(14.dp))
+            // Icon-over-label action buttons: labels never wrap vertically.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { vm.toggleBookmark(ayah.surah, ayah.ayah, "bookmark") },
+                AyahActionButton(
+                    label = if (isBookmark) "محفوظة" else "علامة",
+                    icon = if (isBookmark) Icons.Filled.Bookmark
+                    else Icons.Filled.BookmarkBorder,
+                    tint = if (isBookmark) Gold else null,
+                    modifier = Modifier.weight(1f)
+                ) { vm.toggleBookmark(ayah.surah, ayah.ayah, "bookmark") }
+                AyahActionButton(
+                    label = if (isFavorite) "مفضلة" else "تفضيل",
+                    icon = if (isFavorite) Icons.Filled.Favorite
+                    else Icons.Filled.FavoriteBorder,
+                    tint = if (isFavorite) Gold else null,
+                    modifier = Modifier.weight(1f)
+                ) { vm.toggleBookmark(ayah.surah, ayah.ayah, "favorite") }
+                AyahActionButton(
+                    label = "حفظ", icon = Icons.Filled.School,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        if (isBookmark) Icons.Filled.Bookmark
-                        else Icons.Filled.BookmarkBorder,
-                        contentDescription = null,
-                        tint = if (isBookmark) Gold
-                        else MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (isBookmark) "محفوظة" else "علامة")
-                }
-                OutlinedButton(
-                    onClick = { vm.toggleBookmark(ayah.surah, ayah.ayah, "favorite") },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        if (isFavorite) Icons.Filled.Favorite
-                        else Icons.Filled.FavoriteBorder,
-                        contentDescription = null,
-                        tint = if (isFavorite) Gold
-                        else MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(if (isFavorite) "مفضلة" else "تفضيل")
-                }
-                OutlinedButton(
-                    onClick = {
-                        vm.putSetting("memo_surah", "${ayah.surah}")
-                        vm.putSetting("memo_from", "${ayah.ayah}")
-                        onDismiss()
-                        vm.navigate(Screen.Memorization)
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.School, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("حفظ")
+                    vm.putSetting("memo_surah", "${ayah.surah}")
+                    vm.putSetting("memo_from", "${ayah.ayah}")
+                    onDismiss()
+                    vm.navigate(Screen.Memorization)
                 }
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = {
-                        vm.playFromAyah(ayah.surah, ayah.ayah) { vm.showToast(it) }
-                        onDismiss()
-                    },
-                    modifier = Modifier.weight(1f)
+                AyahActionButton(
+                    label = "تشغيل الآية", icon = Icons.Filled.PlayArrow,
+                    filled = true, modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("تشغيل من الآية")
+                    vm.playFromAyah(ayah.surah, ayah.ayah) { vm.showToast(it) }
+                    onDismiss()
                 }
-                OutlinedButton(
-                    onClick = {
-                        shareVerseImage(context, ayah, surah?.nameAr ?: "")
-                    },
+                AyahActionButton(
+                    label = "مشاركة صورة", icon = Icons.Filled.Share,
+                    modifier = Modifier.weight(1f)
+                ) { shareVerseImage(context, ayah, surah?.nameAr ?: "") }
+                AyahActionButton(
+                    label = "نسخ النص", icon = Icons.Filled.ContentCopy,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.Share, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("مشاركة صورة")
-                }
-                OutlinedButton(
-                    onClick = {
-                        clipboard.setText(AnnotatedString(ayah.textUthmani))
-                        vm.showToast("نُسخ نص الآية")
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text("نسخ النص")
+                    clipboard.setText(AnnotatedString(ayah.textUthmani))
+                    vm.showToast("نُسخ نص الآية")
                 }
             }
             if (packages.isNotEmpty()) {

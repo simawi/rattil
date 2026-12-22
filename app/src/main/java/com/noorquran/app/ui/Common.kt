@@ -188,14 +188,16 @@ fun EmptyState(title: String, body: String) {
     }
 }
 
-/** Original emerald/gold/teal gradients for large cards (adhkar, home). */
+/** Colourful premium gradients for category/home cards (own palette). */
 val CardGradients: List<List<Color>> = listOf(
-    listOf(Color(0xFF0A3A2B), Color(0xFF14624A)),
-    listOf(Color(0xFF0E4D4A), Color(0xFF17877B)),
-    listOf(Color(0xFF5C4A08), Color(0xFFC9A227)),
-    listOf(Color(0xFF123B2A), Color(0xFF2E7D5B)),
-    listOf(Color(0xFF0B3B4D), Color(0xFF17708A)),
-    listOf(Color(0xFF3A2E12), Color(0xFF8A6D1F))
+    listOf(Color(0xFF0A3A2B), Color(0xFF17877B)),
+    listOf(Color(0xFF14477D), Color(0xFF2E8BC7)),
+    listOf(Color(0xFF4A2A7A), Color(0xFF8E5BC7)),
+    listOf(Color(0xFF8A1458), Color(0xFFD63384)),
+    listOf(Color(0xFF9A4A08), Color(0xFFF08C1E)),
+    listOf(Color(0xFF0B5A5E), Color(0xFF17A2A8)),
+    listOf(Color(0xFF7A5A08), Color(0xFFD9A91E)),
+    listOf(Color(0xFF14532D), Color(0xFF2E9E5B))
 )
 
 fun cardGradient(index: Int): Brush {

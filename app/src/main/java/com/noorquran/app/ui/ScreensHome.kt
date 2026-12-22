@@ -48,6 +48,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -322,35 +324,67 @@ fun HomeScreen(vm: AppViewModel) {
 
 @Composable
 private fun StartKhatmahCard(vm: AppViewModel) {
+    var selectedDays by remember { mutableIntStateOf(30) }
     Card(
-        Modifier.fillMaxWidth().padding(16.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Emerald)
     ) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             Text(
                 "وردك اليومي", color = GoldSoft, fontFamily = AmiriQuranFamily,
-                fontWeight = FontWeight.Bold, fontSize = 25.sp
+                fontWeight = FontWeight.Bold, fontSize = 24.sp
             )
-            Spacer(Modifier.height(6.dp))
             Text(
-                "ابدأ ختمة وسيظهر ورد كل يوم هنا: من أين تبدأ، وإلى أين تصل، " +
-                    "ومتابعة تقدّمك صفحةً صفحة.",
-                color = Ivory, fontSize = 14.sp, lineHeight = 22.sp
+                "اختر مدة الختمة وسيظهر ورد كل يوم هنا مع متابعة تقدّمك صفحةً صفحة.",
+                color = Ivory, fontSize = 13.sp, lineHeight = 20.sp
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(7, 15, 30, 60, 90).forEach { days ->
                     FilterChip(
-                        selected = false,
-                        onClick = { vm.startKhatmah(days) },
-                        label = { Text("${arabicDigits(days)} يوم") }
+                        selected = selectedDays == days,
+                        onClick = { selectedDays = days },
+                        label = {
+                            Text(
+                                "${arabicDigits(days)} يوم",
+                                fontWeight = FontWeight.Bold, maxLines = 1
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Ivory.copy(alpha = 0.14f),
+                            labelColor = Ivory,
+                            selectedContainerColor = Gold,
+                            selectedLabelColor = Ink
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true, selected = selectedDays == days,
+                            borderColor = GoldSoft.copy(alpha = 0.7f),
+                            selectedBorderColor = GoldSoft, borderWidth = 1.2.dp
+                        )
                     )
                 }
             }
             Spacer(Modifier.height(10.dp))
-            TextButton(onClick = { vm.navigate(Screen.Khatmah) }) {
-                Text("مدة مخصصة وتفاصيل الختمة", color = GoldSoft)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = { vm.startKhatmah(selectedDays) },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = Gold, contentColor = Ink
+                    )
+                ) {
+                    Text(
+                        "ابدأ ختمة ${arabicDigits(selectedDays)} يومًا",
+                        fontWeight = FontWeight.Bold, maxLines = 1
+                    )
+                }
+                TextButton(onClick = { vm.navigate(Screen.Khatmah) }) {
+                    Text("مدة مخصصة", color = GoldSoft, maxLines = 1)
+                }
             }
         }
     }
@@ -549,7 +583,7 @@ fun IndexScreen(vm: AppViewModel) {
         if (data == null) return@Column
         when (tab) {
             0 -> LazyColumn(Modifier.fillMaxSize()) {
-                items(data.surahs) { surah ->
+                items(data.surahs, key = { it.number }) { surah ->
                     val page = data.pageOfSurah(surah.number)
                     Card(
                         modifier = Modifier.fillMaxWidth()
@@ -568,17 +602,22 @@ fun IndexScreen(vm: AppViewModel) {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     "سورة ${surah.nameAr}", fontFamily = AmiriQuranFamily,
-                                    fontWeight = FontWeight.Bold, fontSize = 21.sp
+                                    fontWeight = FontWeight.Bold, fontSize = 21.sp,
+                                    maxLines = 1
                                 )
                                 Text(
                                     "${surah.revelationAr ?: ""} • " +
                                         "${arabicDigits(surah.ayahCount)} آية • " +
-                                        "صفحة ${arabicDigits(page)} • " +
                                         "الجزء ${arabicDigits(surah.startJuz)}",
-                                    fontSize = 12.sp,
+                                    fontSize = 12.sp, maxLines = 1,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            Text(
+                                "ص ${arabicDigits(page)}", fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold, color = Gold,
+                                maxLines = 1
+                            )
                             IconButton(onClick = {
                                 vm.navigate(Screen.SurahReader(surah.number, 1))
                             }) {
@@ -593,7 +632,7 @@ fun IndexScreen(vm: AppViewModel) {
                 item { Spacer(Modifier.height(16.dp)) }
             }
             1 -> LazyColumn(Modifier.fillMaxSize()) {
-                items((1..30).toList()) { juz ->
+                items((1..30).toList(), key = { it }) { juz ->
                     val start = data.juzStart[juz]
                     val page = start?.let { data.pageOfAyah(it.surah, it.ayah) } ?: 1
                     val surahName = start?.let { data.surah(it.surah)?.nameAr } ?: ""
@@ -613,7 +652,7 @@ fun IndexScreen(vm: AppViewModel) {
                         ) {
                             AyahNumberBadge(juz)
                             Spacer(Modifier.width(12.dp))
-                            Column {
+                            Column(Modifier.weight(1f)) {
                                 Text(
                                     "الجزء ${arabicDigits(juz)}",
                                     fontWeight = FontWeight.Bold, fontSize = 17.sp
@@ -621,20 +660,24 @@ fun IndexScreen(vm: AppViewModel) {
                                 if (start != null) {
                                     Text(
                                         "يبدأ من سورة $surahName، الآية " +
-                                            "${arabicDigits(start.ayah)} • " +
-                                            "صفحة ${arabicDigits(page)}",
-                                        fontSize = 12.sp,
+                                            arabicDigits(start.ayah),
+                                        fontSize = 12.sp, maxLines = 1,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
+                            Text(
+                                "ص ${arabicDigits(page)}", fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold, color = Gold,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
                 item { Spacer(Modifier.height(16.dp)) }
             }
             2 -> LazyColumn(Modifier.fillMaxSize()) {
-                items((1..60).toList()) { hizb ->
+                items((1..60).toList(), key = { it }) { hizb ->
                     val start = data.hizbStart[hizb]
                     val page = start?.let { data.pageOfAyah(it.surah, it.ayah) } ?: 1
                     val surahName = start?.let { data.surah(it.surah)?.nameAr } ?: ""
@@ -654,7 +697,7 @@ fun IndexScreen(vm: AppViewModel) {
                         ) {
                             AyahNumberBadge(hizb)
                             Spacer(Modifier.width(12.dp))
-                            Column {
+                            Column(Modifier.weight(1f)) {
                                 Text(
                                     "الحزب ${arabicDigits(hizb)}",
                                     fontWeight = FontWeight.Bold, fontSize = 17.sp
@@ -663,13 +706,17 @@ fun IndexScreen(vm: AppViewModel) {
                                     Text(
                                         "يبدأ من سورة $surahName، الآية " +
                                             "${arabicDigits(start.ayah)} • " +
-                                            "الجزء ${arabicDigits(start.juz)} • " +
-                                            "صفحة ${arabicDigits(page)}",
-                                        fontSize = 12.sp,
+                                            "الجزء ${arabicDigits(start.juz)}",
+                                        fontSize = 12.sp, maxLines = 1,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
+                            Text(
+                                "ص ${arabicDigits(page)}", fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold, color = Gold,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
@@ -682,7 +729,7 @@ fun IndexScreen(vm: AppViewModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items((1..604).toList()) { page ->
+                items((1..604).toList(), key = { it }) { page ->
                     Card(
                         modifier = Modifier.clickable { vm.navigate(Screen.Mushaf(page)) },
                         shape = RoundedCornerShape(10.dp)
