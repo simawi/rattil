@@ -196,7 +196,8 @@ private data class PlacedItem(
     val ref: String,
     val surah: Int,
     val ayah: Int,
-    val isMarker: Boolean
+    val isMarker: Boolean,
+    val drawOffset: Float = 0f
 )
 
 private data class MeasuredLine(
@@ -759,9 +760,13 @@ private fun MushafPage(
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
-        val framePad = with(density) { 8.dp.toPx() }
-        val innerPad = with(density) { 10.dp.toPx() }
-        val marginPx = with(density) { 24.dp.toPx() } // hizb-quarter margin (right)
+        val framePad = with(density) { 6.dp.toPx() }
+        val innerPad = with(density) { 8.dp.toPx() }
+        // Pages 1-2 (Al-Fatiha / start of Al-Baqara) have only 8 content
+        // lines in the Madinah layout; they get a dedicated medallion page:
+        // no side margin, taller lines, larger type, ornamental inner frame.
+        val specialPage = page <= 2
+        val marginPx = if (specialPage) 0f else with(density) { 16.dp.toPx() }
         val headerH = with(density) { 34.dp.toPx() }
         val footerH = with(density) { 36.dp.toPx() }
         val contentLeft = framePad + innerPad
@@ -770,28 +775,41 @@ private fun MushafPage(
         val linesTopBase = framePad + innerPad + headerH
         val linesAreaH = (heightPx - linesTopBase - footerH - framePad - innerPad)
             .coerceAtLeast(150f)
-        val lineHeight = linesAreaH / 15f * maxOf(1f, zoom)
-        val totalLinesH = lineHeight * 15f
+        val contentLineCount = if (specialPage) 8 else 15
+        val baseLineHeight = if (specialPage) {
+            linesAreaH * 0.96f / contentLineCount
+        } else {
+            linesAreaH / 15f
+        }
+        val lineHeight = baseLineHeight * maxOf(1f, zoom)
+        val totalLinesH = lineHeight * contentLineCount
         val scrollable = totalLinesH > linesAreaH + 1f
         val canvasHeightPx = if (scrollable) {
             linesTopBase + totalLinesH + footerH + framePad + innerPad
         } else heightPx
-        // Empty lines (pages 1-2): centre the content block vertically.
-        val emptyCount = data.pages[page - 1].count { it is MushafLine.Empty }
-        val linesTop = linesTopBase + if (!scrollable && emptyCount > 0) {
-            (linesAreaH - lineHeight * (15 - emptyCount)) / 2f -
-                (linesAreaH - totalLinesH) / 2f
+        val linesTop = linesTopBase + if (!scrollable) {
+            (linesAreaH - totalLinesH) / 2f
         } else 0f
 
-        // Auto-fit font: height-based cap and width-based size. A shaped
-        // Madinah line in Amiri Quran is ~19em wide (Scheherazade ~20.6em);
-        // rare wider lines are condensed per line instead of shrinking all.
-        val widthDivisor = if (fontSetting == READER_FONT_SCHEHERAZADE) 20.6f else 19.2f
-        val baseLineHeight = linesAreaH / 15f
-        val fontPx = minOf(baseLineHeight * 0.62f, contentWidth / widthDivisor) * zoom
+        // Auto-fit font from measured line widths in the bundled fonts:
+        // a justified Madinah line is ~17.1em median in Amiri Quran
+        // (~18.3em Scheherazade); wider lines are condensed/shrunk per
+        // line in measurePage, shorter lines stretched to full width, so
+        // every justified line touches both edges like the printed page.
+        val scheherazade = fontSetting == READER_FONT_SCHEHERAZADE
+        val widthDivisor = when {
+            specialPage && page == 1 -> if (scheherazade) 15.0f else 14.2f
+            specialPage -> if (scheherazade) 17.4f else 16.6f
+            scheherazade -> 18.8f
+            else -> 17.6f
+        }
+        val fontPx = minOf(
+            baseLineHeight * if (specialPage) 0.52f else 0.66f,
+            contentWidth / widthDivisor
+        ) * zoom
 
         val measured = remember(page, contentWidth, fontPx, fontSetting) {
-            measurePage(data, page, paint, contentWidth, fontPx)
+            measurePage(data, page, paint, contentWidth, fontPx, specialPage)
         }
 
         val pageModifier = Modifier
@@ -825,7 +843,8 @@ private fun MushafPage(
                     headerH = headerH, footerH = footerH,
                     linesTop = linesTop, lineHeight = lineHeight,
                     contentLeft = contentLeft, contentWidth = contentWidth,
-                    fontPx = fontPx, selectedRef = selectedRef, playingRef = playingRef
+                    fontPx = fontPx, selectedRef = selectedRef, playingRef = playingRef,
+                    specialPage = specialPage
                 )
             }
         }
@@ -868,79 +887,109 @@ private fun hitTest(
 }
 
 /**
- * Measures every line of a page and distributes justification space
- * between words (word-spacing stretch). Centered lines stay centered.
+ * Measures every line of a page and justifies it to the full content
+ * width like the printed Madinah Mushaf: glyphs are stretched mildly
+ * (textScaleX) and the remaining slack distributed as word spacing, so
+ * both edges of every justified line align. Lines wider than the page
+ * are condensed, and only the widest few also shrink their font, so no
+ * word is ever wrapped, split or overlapped. Word widths use the glyph
+ * bounds as well as the advance, because Amiri Quran letterforms and
+ * diacritics overhang the advance and otherwise collide with the next
+ * word / ayah marker. Standalone pause-mark tokens are rendered joined
+ * to the preceding word (text itself is unchanged). Centered lines
+ * (short surah endings) stay centered; on pages 1-2 lines are justified
+ * unless they are very short, as in the printed medallion pages.
  */
 private fun measurePage(
     data: MushafData,
     page: Int,
     paint: Paint,
     contentWidth: Float,
-    fontPx: Float
+    fontPx: Float,
+    specialPage: Boolean
 ): List<MeasuredLine> {
     paint.textSize = fontPx
     paint.textScaleX = 1f
-    val spaceWidth = paint.measureText(" ").coerceAtLeast(fontPx * 0.18f)
-    val markerWidth = fontPx * 1.18f
+    val minGap = fontPx * 0.22f
+    val markerWidth = fontPx * 1.42f
+    val bounds = android.graphics.Rect()
     return data.pages[page - 1].map { line ->
         if (line !is MushafLine.AyahLine) {
             return@map MeasuredLine(line, emptyList(), 1f, fontPx)
         }
         // Build items in reading order (first word is rightmost).
         data class Raw(
-            val text: String, val width: Float, val ref: String,
-            val surah: Int, val ayah: Int, val isMarker: Boolean
+            val text: String, val width: Float, val drawOffset: Float,
+            val ref: String, val surah: Int, val ayah: Int, val isMarker: Boolean
         )
         val raw = mutableListOf<Raw>()
         for (segment in line.segments) {
-            for (word in data.segmentWords(segment)) {
+            val words = mutableListOf<String>()
+            for (token in data.segmentWords(segment)) {
+                val markOnly = token.isNotEmpty() &&
+                    token.all { it.code in 0x06D6..0x06ED }
+                if (markOnly && words.isNotEmpty()) {
+                    words[words.lastIndex] = words.last() + " " + token
+                } else {
+                    words += token
+                }
+            }
+            for (word in words) {
+                val advance = paint.measureText(word)
+                paint.getTextBounds(word, 0, word.length, bounds)
+                val leftOverhang = maxOf(0, -bounds.left).toFloat()
+                val width = maxOf(advance, bounds.right.toFloat()) +
+                    leftOverhang + fontPx * 0.06f
                 raw += Raw(
-                    word, paint.measureText(word), segment.ref,
+                    word, width, leftOverhang, segment.ref,
                     segment.surah, segment.ayah, false
                 )
             }
             if (segment.ayahEndsHere) {
                 raw += Raw(
-                    arabicDigits(segment.ayah), markerWidth, segment.ref,
+                    arabicDigits(segment.ayah), markerWidth, 0f, segment.ref,
                     segment.surah, segment.ayah, true
                 )
             }
         }
         if (raw.isEmpty()) return@map MeasuredLine(line, emptyList(), 1f, fontPx)
-        val natural = raw.sumOf { it.width.toDouble() }.toFloat() +
-            spaceWidth * (raw.size - 1)
-        // Condense only this line if it is wider than the page.
-        val scaleX = if (natural > contentWidth) {
-            (contentWidth / natural).coerceAtLeast(0.7f)
-        } else 1f
-        val scaledNatural = natural * scaleX
-        // Justify by stretching word spacing, capped so short lines do not
-        // get cavernous gaps (the printed Mushaf uses kashida instead);
-        // any remaining slack stays at the left (line stays right-aligned).
-        val gap = when {
-            line.centered || raw.size == 1 -> spaceWidth * scaleX
-            scaledNatural < contentWidth -> minOf(
-                spaceWidth * scaleX + (contentWidth - scaledNatural) / (raw.size - 1),
-                fontPx * 0.85f
-            )
-            else -> spaceWidth * scaleX
+        val sumWidths = raw.sumOf { it.width.toDouble() }.toFloat()
+        val natural = sumWidths + minGap * (raw.size - 1)
+        val justify = (!line.centered || specialPage) &&
+            natural >= contentWidth * 0.62f && raw.size > 1
+        var scaleX = 1f
+        var fontFactor = 1f
+        var gap = minGap
+        if (natural > contentWidth) {
+            // Condense this line; shrink its font only if condensing to
+            // the floor still does not fit, so it can never overflow.
+            scaleX = maxOf(0.80f, contentWidth / natural)
+            if (natural * scaleX > contentWidth) {
+                fontFactor = contentWidth / (natural * scaleX)
+            }
+            gap = minGap * fontFactor
+        } else if (justify) {
+            val extra = contentWidth - natural
+            scaleX = minOf(1.18f, 1f + extra / sumWidths * 0.55f)
+            val remaining = contentWidth -
+                (sumWidths * scaleX + minGap * (raw.size - 1))
+            gap = minGap + remaining / (raw.size - 1)
         }
-        val totalWidth = raw.sumOf { (it.width * scaleX).toDouble() }.toFloat() +
-            gap * (raw.size - 1)
-        // RTL placement: start from the right edge.
-        var cursor = if (line.centered) {
-            (contentWidth + totalWidth) / 2f
-        } else contentWidth
+        val totalWidth = sumWidths * scaleX * fontFactor + gap * (raw.size - 1)
+        // RTL placement: justified lines start at the right edge and end
+        // exactly at the left edge; centered lines are centered.
+        var cursor = if (justify) contentWidth else (contentWidth + totalWidth) / 2f
         val items = raw.map { item ->
-            val width = item.width * scaleX
+            val width = item.width * scaleX * fontFactor
             cursor -= width
             val placed = PlacedItem(
-                item.text, cursor, width, item.ref, item.surah, item.ayah, item.isMarker
+                item.text, cursor, width, item.ref, item.surah, item.ayah,
+                item.isMarker, item.drawOffset * scaleX * fontFactor
             )
             cursor -= gap
             placed
         }
-        MeasuredLine(line, items, scaleX, fontPx)
+        MeasuredLine(line, items, scaleX, fontPx * fontFactor)
     }
 }
 
@@ -968,7 +1017,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
     contentWidth: Float,
     fontPx: Float,
     selectedRef: String?,
-    playingRef: String?
+    playingRef: String?,
+    specialPage: Boolean = false
 ) {
     val densityScale = fontPx / 16f // rough dp scale for ornament strokes
     // Page background
@@ -1016,7 +1066,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
         .mapNotNull { data.surah(it)?.nameAr }
         .joinToString("  •  ") { "سورة $it" }
     paint.textAlign = Paint.Align.RIGHT
+    val headerMaxWidth = (widthPx - (framePad + innerPad) * 2) * 0.58f
+    val surahNamesWidth = paint.measureText(surahNames)
+    if (surahNamesWidth > headerMaxWidth && surahNamesWidth > 0f) {
+        paint.textSize *= headerMaxWidth / surahNamesWidth
+    }
     native.drawText(surahNames, widthPx - framePad - innerPad, headerBaseline, paint)
+    paint.textSize = fontPx * 0.92f
     val juz = firstAyah?.juz ?: 1
     val hizb = ((firstAyah?.hizbQuarter ?: 1) - 1) / 4 + 1
     paint.textAlign = Paint.Align.LEFT
@@ -1035,6 +1091,36 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
         strokeWidth = 1.2f * densityScale
     )
     drawDiamond(Offset(widthPx / 2f, dividerY), 5f * densityScale, colors.frame)
+
+    // ---- Medallion frame on pages 1-2 ----
+    if (specialPage) {
+        val blockTop = linesTop - lineHeight * 0.08f
+        val blockHeight = lineHeight * 8f + lineHeight * 0.16f
+        val blockLeft = contentLeft - innerPad * 0.7f
+        val blockWidth = contentWidth + innerPad * 1.4f
+        drawRoundRect(
+            colors.frameSoft,
+            topLeft = Offset(blockLeft, blockTop),
+            size = Size(blockWidth, blockHeight),
+            cornerRadius = CornerRadius(lineHeight * 0.28f),
+            style = Stroke(width = 2.2f * densityScale)
+        )
+        drawRoundRect(
+            colors.frame,
+            topLeft = Offset(blockLeft + innerPad * 0.45f, blockTop + innerPad * 0.45f),
+            size = Size(blockWidth - innerPad * 0.9f, blockHeight - innerPad * 0.9f),
+            cornerRadius = CornerRadius(lineHeight * 0.24f),
+            style = Stroke(width = 1.1f * densityScale)
+        )
+        for (corner in listOf(
+            Offset(blockLeft, blockTop), Offset(blockLeft + blockWidth, blockTop),
+            Offset(blockLeft, blockTop + blockHeight),
+            Offset(blockLeft + blockWidth, blockTop + blockHeight)
+        )) {
+            drawDiamond(corner, 8f * densityScale, colors.frame)
+            drawDiamond(corner, 4f * densityScale, colors.frameSoft)
+        }
+    }
 
     // ---- Lines ----
     measured.forEachIndexed { index, measuredLine ->
@@ -1101,6 +1187,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
                 paint.textAlign = Paint.Align.CENTER
                 paint.color = colors.accent.toArgb()
                 paint.textSize = fontPx * 1.12f
+                val basmalaWidth = paint.measureText(data.basmala)
+                if (basmalaWidth > contentWidth && basmalaWidth > 0f) {
+                    paint.textSize *= contentWidth / basmalaWidth
+                }
                 native.drawText(
                     data.basmala, contentLeft + contentWidth / 2f,
                     centerY + fontPx * 0.38f, paint
@@ -1125,13 +1215,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
                 }
                 paint.typeface = typeface
                 paint.textAlign = Paint.Align.LEFT
-                val baseline = centerY + fontPx * 0.36f
+                val baseline = centerY + measuredLine.fontPx * 0.36f
                 for (item in measuredLine.items) {
                     val x = contentLeft + item.x
                     if (item.isMarker) {
                         drawAyahMarker(
                             center = Offset(x + item.width / 2f, centerY),
-                            radius = fontPx * 0.52f,
+                            radius = measuredLine.fontPx * 0.54f,
                             number = item.text,
                             colors = colors,
                             paint = paint,
@@ -1142,9 +1232,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
                         paint.textSize = measuredLine.fontPx
                         paint.textScaleX = measuredLine.scaleX
                         paint.color = colors.text.toArgb()
-                        // Words are drawn left-aligned at their placed x; the
-                        // word itself is shaped RTL by the text engine.
-                        native.drawText(item.text, x, baseline, paint)
+                        // Words are drawn left-aligned at their placed x
+                        // (plus glyph-overhang offset); the word itself is
+                        // shaped RTL by the text engine.
+                        native.drawText(item.text, x + item.drawOffset, baseline, paint)
                     }
                 }
                 paint.textScaleX = 1f
@@ -1246,7 +1337,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAyahMarker(
     paint.textScaleX = 1f
     paint.textAlign = Paint.Align.CENTER
     paint.color = colors.accent.toArgb()
-    paint.textSize = radius * (if (number.length >= 3) 0.92f else 1.05f)
+    paint.textSize = radius * (if (number.length >= 3) 0.98f else 1.18f)
     drawContext.canvas.nativeCanvas.drawText(
         number, center.x, center.y + radius * 0.36f, paint
     )
