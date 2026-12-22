@@ -81,6 +81,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Healing
+import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Restaurant
@@ -794,13 +796,29 @@ fun AdhkarScreen(vm: AppViewModel) {
                 AdhkarCategory(
                     "أدعية مأثورة", "فضل الذكر • الباب ١٣٠", 130, Icons.Filled.Star,
                     listOf(Color(0xFF0A3A2B), Color(0xFF17877B))
+                ),
+                AdhkarCategory(
+                    "الرقية الشرعية", "ما يقول من أحس وجعًا • الباب ١٢٤", 124,
+                    Icons.Filled.Healing,
+                    listOf(Color(0xFF0B5A5E), Color(0xFF1FB6A6))
+                ),
+                AdhkarCategory(
+                    "دعاء السفر", "حصن المسلم • الباب ٩٦", 96, Icons.Filled.Flight,
+                    listOf(Color(0xFF6A1B9A), Color(0xFFAB47BC))
                 )
             )
             Column(
                 Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                for (row in categories.chunked(2)) {
+                // Morning / evening as wide hero cards, rest in pairs.
+                for (hero in categories.take(2)) {
+                    AdhkarHeroCard(
+                        title = hero.title, subtitle = hero.subtitle,
+                        icon = hero.icon, gradient = hero.gradient
+                    ) { vm.navigate(Screen.AdhkarChapter(hero.chapter)) }
+                }
+                for (row in categories.drop(2).chunked(2)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         for (category in row) {
                             Box(
@@ -1420,7 +1438,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 shape = RoundedCornerShape(20.dp)
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("التذكيرات اليومية", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("المنبهات والتذكيرات", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Spacer(Modifier.height(8.dp))
                     ReminderRow(
                         title = "تذكير الورد اليومي",
@@ -1457,6 +1475,101 @@ fun SettingsScreen(vm: AppViewModel) {
                             vm.putSetting("reminder_adhkar_minute", "$minute")
                             Reminders.saveAndSchedule(
                                 context, Reminders.KIND_ADHKAR, hour, minute, enabled
+                            )
+                        }
+                    )
+                    ReminderRow(
+                        title = "منبه أذكار الصباح",
+                        enabled = settings["reminder_sabah_enabled"] == "1",
+                        hour = settings["reminder_sabah_hour"]?.toIntOrNull() ?: 7,
+                        minute = settings["reminder_sabah_minute"]?.toIntOrNull() ?: 0,
+                        onChange = { enabled, hour, minute ->
+                            if (enabled && Build.VERSION.SDK_INT >= 33) {
+                                notificationPermission.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            }
+                            vm.putSetting("reminder_sabah_enabled", if (enabled) "1" else "0")
+                            vm.putSetting("reminder_sabah_hour", "$hour")
+                            vm.putSetting("reminder_sabah_minute", "$minute")
+                            Reminders.saveAndSchedule(
+                                context, Reminders.KIND_SABAH, hour, minute, enabled
+                            )
+                        }
+                    )
+                    ReminderRow(
+                        title = "منبه أذكار المساء",
+                        enabled = settings["reminder_masa_enabled"] == "1",
+                        hour = settings["reminder_masa_hour"]?.toIntOrNull() ?: 17,
+                        minute = settings["reminder_masa_minute"]?.toIntOrNull() ?: 30,
+                        onChange = { enabled, hour, minute ->
+                            if (enabled && Build.VERSION.SDK_INT >= 33) {
+                                notificationPermission.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            }
+                            vm.putSetting("reminder_masa_enabled", if (enabled) "1" else "0")
+                            vm.putSetting("reminder_masa_hour", "$hour")
+                            vm.putSetting("reminder_masa_minute", "$minute")
+                            Reminders.saveAndSchedule(
+                                context, Reminders.KIND_MASA, hour, minute, enabled
+                            )
+                        }
+                    )
+                    ReminderRow(
+                        title = "منبه سورة الملك (كل ليلة)",
+                        enabled = settings["reminder_mulk_enabled"] == "1",
+                        hour = settings["reminder_mulk_hour"]?.toIntOrNull() ?: 21,
+                        minute = settings["reminder_mulk_minute"]?.toIntOrNull() ?: 0,
+                        onChange = { enabled, hour, minute ->
+                            if (enabled && Build.VERSION.SDK_INT >= 33) {
+                                notificationPermission.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            }
+                            vm.putSetting("reminder_mulk_enabled", if (enabled) "1" else "0")
+                            vm.putSetting("reminder_mulk_hour", "$hour")
+                            vm.putSetting("reminder_mulk_minute", "$minute")
+                            Reminders.saveAndSchedule(
+                                context, Reminders.KIND_MULK, hour, minute, enabled
+                            )
+                        }
+                    )
+                    ReminderRow(
+                        title = "منبه سورة الكهف (الجمعة)",
+                        enabled = settings["reminder_kahf_enabled"] == "1",
+                        hour = settings["reminder_kahf_hour"]?.toIntOrNull() ?: 7,
+                        minute = settings["reminder_kahf_minute"]?.toIntOrNull() ?: 0,
+                        onChange = { enabled, hour, minute ->
+                            if (enabled && Build.VERSION.SDK_INT >= 33) {
+                                notificationPermission.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            }
+                            vm.putSetting("reminder_kahf_enabled", if (enabled) "1" else "0")
+                            vm.putSetting("reminder_kahf_hour", "$hour")
+                            vm.putSetting("reminder_kahf_minute", "$minute")
+                            Reminders.saveAndSchedule(
+                                context, Reminders.KIND_KAHF, hour, minute, enabled
+                            )
+                        }
+                    )
+                    ReminderRow(
+                        title = "منبه سورة البقرة",
+                        enabled = settings["reminder_baqara_enabled"] == "1",
+                        hour = settings["reminder_baqara_hour"]?.toIntOrNull() ?: 8,
+                        minute = settings["reminder_baqara_minute"]?.toIntOrNull() ?: 0,
+                        onChange = { enabled, hour, minute ->
+                            if (enabled && Build.VERSION.SDK_INT >= 33) {
+                                notificationPermission.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            }
+                            vm.putSetting("reminder_baqara_enabled", if (enabled) "1" else "0")
+                            vm.putSetting("reminder_baqara_hour", "$hour")
+                            vm.putSetting("reminder_baqara_minute", "$minute")
+                            Reminders.saveAndSchedule(
+                                context, Reminders.KIND_BAQARA, hour, minute, enabled
                             )
                         }
                     )
@@ -1533,7 +1646,7 @@ fun SettingsScreen(vm: AppViewModel) {
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "رَتِّل — RATTIL — الإصدار ١٫١٫٠\n" +
+                "رَتِّل — RATTIL — الإصدار ١٫٢٫٠\n" +
                     "القراءة والتفسير والأذكار دون إنترنت؛ الإنترنت لبثّ التلاوة " +
                     "وتنزيلها بطلبك فقط. لا حسابات، لا إعلانات، لا تتبّع.",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

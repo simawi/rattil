@@ -88,6 +88,8 @@ sealed interface Screen {
     /** مكتبتي: user-imported audio packages (kept from v1.0.0). */
     data object Library : Screen
     data object More : Screen
+    data object Prayer : Screen
+    data object Support : Screen
     data object Settings : Screen
     data object Licenses : Screen
 }

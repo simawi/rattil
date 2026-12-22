@@ -14,7 +14,7 @@ import java.net.URL
  * streaming/downloads from MP3Quran.net.
  */
 object Net {
-    private const val USER_AGENT = "Rattil/1.1.3 (Android)"
+    private const val USER_AGENT = "Rattil/1.2.0 (Android)"
 
     fun isOnline(context: Context): Boolean {
         val manager =

@@ -17,6 +17,22 @@ import java.util.Calendar
 object Reminders {
     const val KIND_WIRD = "wird"
     const val KIND_ADHKAR = "adhkar"
+    const val KIND_SABAH = "sabah"
+    const val KIND_MASA = "masa"
+    const val KIND_MULK = "mulk"
+    const val KIND_KAHF = "kahf"
+    const val KIND_BAQARA = "baqara"
+
+    val ALL_KINDS = listOf(
+        KIND_WIRD, KIND_ADHKAR, KIND_SABAH, KIND_MASA, KIND_MULK, KIND_KAHF, KIND_BAQARA
+    )
+
+    private fun defaultHour(kind: String): Int = when (kind) {
+        KIND_WIRD -> 6
+        KIND_MASA -> 17
+        KIND_MULK -> 21
+        else -> 7
+    }
     private const val CHANNEL = "reminders"
 
     fun schedule(context: Context, kind: String, hour: Int, minute: Int, enabled: Boolean) {
@@ -32,15 +48,21 @@ object Reminders {
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
             if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+            // سورة الكهف: weekly, on Friday.
+            if (kind == KIND_KAHF) {
+                while (get(Calendar.DAY_OF_WEEK) != Calendar.FRIDAY) {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }
+            }
         }
         alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pending)
     }
 
     fun rescheduleAll(context: Context) {
         val prefs = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
-        for (kind in listOf(KIND_WIRD, KIND_ADHKAR)) {
+        for (kind in ALL_KINDS) {
             val enabled = prefs.getBoolean("${kind}_enabled", false)
-            val hour = prefs.getInt("${kind}_hour", if (kind == KIND_WIRD) 6 else 7)
+            val hour = prefs.getInt("${kind}_hour", defaultHour(kind))
             val minute = prefs.getInt("${kind}_minute", 0)
             schedule(context, kind, hour, minute, enabled)
         }
@@ -70,10 +92,14 @@ object Reminders {
                 NotificationChannel(CHANNEL, "التذكيرات", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
-        val (title, text) = if (kind == KIND_WIRD) {
-            "وردك اليومي" to "حان وقت وردك من القرآن الكريم"
-        } else {
-            "الأذكار" to "حان وقت أذكارك اليومية"
+        val (title, text) = when (kind) {
+            KIND_WIRD -> "وردك اليومي" to "حان وقت وردك من القرآن الكريم"
+            KIND_SABAH -> "أذكار الصباح" to "حان وقت أذكار الصباح"
+            KIND_MASA -> "أذكار المساء" to "حان وقت أذكار المساء"
+            KIND_MULK -> "سورة الملك" to "اقرأ سورة الملك قبل النوم — تشفع لصاحبها"
+            KIND_KAHF -> "سورة الكهف" to "يوم الجمعة — اقرأ سورة الكهف، نورٌ ما بين الجمعتين"
+            KIND_BAQARA -> "سورة البقرة" to "اقرأ سورة البقرة — أخذها بركة"
+            else -> "الأذكار" to "حان وقت أذكارك اليومية"
         }
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
@@ -92,7 +118,7 @@ object Reminders {
         if (prefs.getBoolean("${kind}_enabled", false)) {
             schedule(
                 context, kind,
-                prefs.getInt("${kind}_hour", 6), prefs.getInt("${kind}_minute", 0), true
+                prefs.getInt("${kind}_hour", defaultHour(kind)), prefs.getInt("${kind}_minute", 0), true
             )
         }
     }

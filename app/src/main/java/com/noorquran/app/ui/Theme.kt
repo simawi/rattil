@@ -15,8 +15,8 @@ val Emerald = Color(0xFF0A3A2B)
 val EmeraldLight = Color(0xFF14624A)
 val Gold = Color(0xFFC9A227)
 val GoldSoft = Color(0xFFE3C766)
-val Ivory = Color(0xFFFBF6E9)
-val IvoryCard = Color(0xFFFFFDF4)
+val Ivory = Color(0xFFF7F2E4)
+val IvoryCard = Color(0xFFFFFFFF)
 val Ink = Color(0xFF1C2420)
 val NightBg = Color(0xFF0B1712)
 val NightCard = Color(0xFF12241B)
@@ -38,12 +38,12 @@ private val LightColors = lightColorScheme(
     onSurfaceVariant = Color(0xFF3E4A42),
     outline = Color(0xFF8FA598),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFFFDF4),
+    surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFAF1DC),
     surfaceContainerHigh = Color(0xFFF3E8CC),
     surfaceContainerHighest = Color(0xFFEBDCB4),
     surfaceDim = Color(0xFFF0E6CC),
-    surfaceBright = Color(0xFFFFFDF4)
+    surfaceBright = Color(0xFFFFFFFF)
 )
 
 private val DarkColors = darkColorScheme(

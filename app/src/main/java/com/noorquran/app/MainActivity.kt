@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -76,6 +77,8 @@ import com.noorquran.app.ui.LicensesScreen
 import com.noorquran.app.ui.MemorizationScreen
 import com.noorquran.app.ui.MoreScreen
 import com.noorquran.app.ui.NoorQuranTheme
+import com.noorquran.app.ui.PrayerScreen
+import com.noorquran.app.ui.SupportScreen
 import com.noorquran.app.ui.PlayerScreen
 import com.noorquran.app.ui.ReciterScreen
 import com.noorquran.app.ui.Screen
@@ -120,10 +123,10 @@ class MainActivity : ComponentActivity() {
 private data class TabDef(val label: String, val icon: ImageVector, val screen: Screen)
 
 private val TABS = listOf(
-    TabDef("الرئيسية", Icons.Filled.Home, Screen.Home),
-    TabDef("الفهرس", Icons.Filled.MenuBook, Screen.Index),
-    TabDef("التلاوة", Icons.Filled.Headphones, Screen.Audio),
+    TabDef("ورد اليوم", Icons.Filled.MenuBook, Screen.Home),
     TabDef("الأذكار", Icons.Filled.WbSunny, Screen.Adhkar),
+    TabDef("الصلاة", Icons.Filled.Mosque, Screen.Prayer),
+    TabDef("الفهرس", Icons.Filled.Home, Screen.Index),
     TabDef("المزيد", Icons.Filled.MoreHoriz, Screen.More)
 )
 
@@ -227,6 +230,8 @@ fun AppRoot(vm: AppViewModel) {
                 Screen.Downloads -> DownloadsScreen(vm)
                 Screen.Library -> LibraryScreen(vm)
                 Screen.More -> MoreScreen(vm)
+                Screen.Prayer -> PrayerScreen(vm)
+                Screen.Support -> SupportScreen(vm)
                 Screen.Settings -> SettingsScreen(vm)
                 Screen.Licenses -> LicensesScreen(vm)
             }
