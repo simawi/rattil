@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "bookmarks")
@@ -71,6 +73,21 @@ data class AudioFileEntity(
     val fileName: String
 )
 
+/**
+ * A recitation surah downloaded by the user from MP3Quran.net into
+ * app-private storage (filesDir/audio/{code}/). The file on disk is the
+ * source of truth for playback; this row records size/quality for the
+ * downloads management screen. Added in schema v2 (additive only).
+ */
+@Entity(tableName = "downloads", primaryKeys = ["code", "surah"])
+data class DownloadEntity(
+    val code: String,
+    val surah: Int,
+    val quality: String, // "64k" | "orig"
+    val sizeBytes: Long,
+    val downloadedAt: Long = System.currentTimeMillis()
+)
+
 @Dao
 interface UserDao {
     @Query("SELECT * FROM bookmarks ORDER BY createdAt DESC")
@@ -124,6 +141,19 @@ interface UserDao {
     @Query("SELECT * FROM audio_files WHERE packageId=:packageId ORDER BY surah, ayah")
     suspend fun audioFiles(packageId: Long): List<AudioFileEntity>
 
+    // ---- downloads (v2) ----
+    @Query("SELECT * FROM downloads ORDER BY code, surah")
+    fun downloads(): Flow<List<DownloadEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDownload(d: DownloadEntity)
+
+    @Query("DELETE FROM downloads WHERE code=:code AND surah=:surah")
+    suspend fun deleteDownload(code: String, surah: Int)
+
+    @Query("DELETE FROM downloads WHERE code=:code")
+    suspend fun deleteDownloadsOf(code: String)
+
     // ---- backup helpers (one-shot reads) ----
     @Query("SELECT * FROM bookmarks")
     suspend fun bookmarksOnce(): List<BookmarkEntity>
@@ -150,9 +180,10 @@ interface UserDao {
 @Database(
     entities = [
         BookmarkEntity::class, KvEntity::class, MemorizationEntity::class,
-        KhatmahEntity::class, AudioPackageEntity::class, AudioFileEntity::class
+        KhatmahEntity::class, AudioPackageEntity::class, AudioFileEntity::class,
+        DownloadEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class UserDatabase : RoomDatabase() {
@@ -163,7 +194,23 @@ abstract class UserDatabase : RoomDatabase() {
         fun get(context: Context): UserDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, UserDatabase::class.java, "user.db"
-            ).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
         }
+    }
+}
+
+/**
+ * v1 -> v2: adds the downloads table only. No existing table is touched,
+ * so bookmarks, memorization, khatmah, settings and imported audio
+ * packages are preserved exactly.
+ */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `downloads` (" +
+                "`code` TEXT NOT NULL, `surah` INTEGER NOT NULL, " +
+                "`quality` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, " +
+                "`downloadedAt` INTEGER NOT NULL, PRIMARY KEY(`code`, `surah`))"
+        )
     }
 }

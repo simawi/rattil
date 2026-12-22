@@ -9,8 +9,9 @@ import androidx.media3.session.MediaSessionService
 
 /**
  * Background playback with lock-screen / notification media controls.
- * Plays only audio files the user imported from their own device storage;
- * the app bundles and downloads no recitation recordings.
+ * Plays recitation the user streamed/downloaded from MP3Quran.net at
+ * their request, or audio files they imported from their own storage.
+ * The app bundles no recitation recordings.
  */
 class PlaybackService : MediaSessionService() {
 

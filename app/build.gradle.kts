@@ -13,8 +13,8 @@ android {
         applicationId = "com.noorquran.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     val keystoreFile = System.getenv("KEYSTORE_FILE")
@@ -122,4 +122,7 @@ dependencies {
     implementation("androidx.media3:media3-common:$media3Version")
 
     implementation("androidx.documentfile:documentfile:1.0.1")
+
+    // Background recitation downloads (foreground, resumable).
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
 }

@@ -167,6 +167,14 @@ class ContentRepository(private val context: Context) {
         return result
     }
 
+    /** All 6236 ayahs in order; loaded once on a background thread at startup. */
+    fun allAyahs(): List<Ayah> =
+        readAyahs("SELECT $ayahCols FROM ayahs ORDER BY id", emptyArray())
+
+    /** Raw mushaf_layout.json (QUL Digital Khatt layout, CC BY 4.0). */
+    fun mushafLayoutJson(): String =
+        context.assets.open("mushaf_layout.json").bufferedReader().use { it.readText() }
+
     fun licenseText(fileName: String): String =
         runCatching {
             context.assets.open("licenses/$fileName").bufferedReader().use { it.readText() }

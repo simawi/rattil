@@ -5,13 +5,10 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,22 +17,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,114 +43,78 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.noorquran.app.data.Ayah
-import kotlinx.coroutines.flow.distinctUntilChanged
 import java.io.File
 import java.io.FileOutputStream
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun MushafScreen(vm: AppViewModel, startPage: Int) {
-    val pagerState = rememberPagerState(
-        initialPage = (startPage - 1).coerceIn(0, 603), pageCount = { 604 }
-    )
-    val player by vm.player.collectAsState()
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.distinctUntilChanged().collect { index ->
-            val page = index + 1
-            vm.content.firstAyahOfPage(page)?.let { first ->
-                vm.saveLastRead(first.surah, first.ayah, page)
-            }
-        }
-    }
-    Column(Modifier.fillMaxSize()) {
-        val page = pagerState.currentPage + 1
-        val first = remember(page) { vm.content.firstAyahOfPage(page) }
-        val surahName = first?.let { f -> vm.surahs.firstOrNull { it.number == f.surah }?.nameAr } ?: ""
-        ScreenHeader(
-            "المصحف — صفحة ${arabicDigits(page)}", onBack = { vm.back() },
-            subtitle = if (first != null)
-                "سورة $surahName • الجزء ${arabicDigits(first.juz)} من ٣٠" else null
-        )
-        HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { index ->
-            val p = index + 1
-            val ayahs = remember(p) { vm.content.ayahsOfPage(p) }
-            LazyColumn(Modifier.fillMaxSize()) {
-                var lastSurah = -1
-                for (ayah in ayahs) {
-                    if (ayah.surah != lastSurah) {
-                        lastSurah = ayah.surah
-                        val surah = vm.surahs.firstOrNull { it.number == ayah.surah }
-                        if (surah != null && ayah.ayah == 1) {
-                            item(key = "header-${surah.number}") {
-                                SurahHeaderCard(surah, vm.basmala, vm.fontSizeSp)
-                            }
-                        } else if (surah != null) {
-                            item(key = "cont-${surah.number}-$p") {
-                                Text(
-                                    "سورة ${surah.nameAr}",
-                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                    textAlign = TextAlign.Center, fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Gold
-                                )
-                            }
-                        }
-                    }
-                    item(key = "ayah-${ayah.id}") {
-                        AyahRow(
-                            ayah, vm.fontSizeSp,
-                            highlighted = player.currentRef == ayah.ref
-                        ) { vm.navigate(Screen.AyahDetail(ayah.surah, ayah.ayah)) }
-                    }
-                }
-                item {
-                    Text(
-                        "— ${arabicDigits(p)} —",
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-        Text(
-            "اسحب للتنقل بين الصفحات • اضغط أي آية للتفسير والخيارات",
-            modifier = Modifier.fillMaxWidth().padding(10.dp),
-            textAlign = TextAlign.Center, fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
+/**
+ * Surah reader (ayah-by-ayah list). The Mushaf page view lives in
+ * ui/mushaf/MushafScreen.kt; this list remains for study/memorization.
+ */
 @Composable
 fun SurahReaderScreen(vm: AppViewModel, surahNumber: Int, startAyah: Int) {
+    val data = vm.mushafData
     val surah = vm.surahs.firstOrNull { it.number == surahNumber } ?: return
-    val ayahs = remember(surahNumber) { vm.content.ayahsOfSurah(surahNumber) }
+    val ayahs = remember(surahNumber, data) {
+        data?.ayahsOfSurah(surahNumber) ?: emptyList()
+    }
     val listState = rememberLazyListState()
     val player by vm.player.collectAsState()
     LaunchedEffect(surahNumber, startAyah) {
         val index = ayahs.indexOfFirst { it.ayah == startAyah }
         if (index > 0) listState.scrollToItem(index + 1)
-        vm.content.ayah(surahNumber, startAyah)?.let {
-            vm.saveLastRead(it.surah, it.ayah, it.page)
+        data?.ayah(surahNumber, startAyah)?.let {
+            vm.saveLastRead(it.surah, it.ayah, data.pageOfAyah(it.surah, it.ayah))
         }
     }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
             "سورة ${surah.nameAr}", onBack = { vm.back() },
-            subtitle = "${surah.revelationAr ?: ""} • ${arabicDigits(surah.ayahCount)} آية • صفحة ${arabicDigits(surah.startPage)}"
+            subtitle = "${surah.revelationAr ?: ""} • " +
+                "${arabicDigits(surah.ayahCount)} آية • " +
+                "صفحة ${arabicDigits(data?.pageOfSurah(surahNumber) ?: surah.startPage)}"
         )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Button(
+                onClick = {
+                    val reciter = vm.lastReciter()
+                    vm.playReciter(reciter, surahNumber, vm.qualityFor(reciter)) {
+                        vm.showToast(it)
+                    }
+                },
+                modifier = Modifier.weight(1f).height(50.dp)
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("تشغيل السورة")
+            }
+            OutlinedButton(
+                onClick = {
+                    val page = data?.pageOfSurah(surahNumber) ?: surah.startPage
+                    vm.navigate(Screen.Mushaf(page, surahNumber, 1))
+                },
+                modifier = Modifier.weight(1f).height(50.dp)
+            ) {
+                Icon(Icons.Filled.MenuBook, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("في المصحف")
+            }
+        }
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             item { SurahHeaderCard(surah, vm.basmala, vm.fontSizeSp) }
             items(ayahs) { ayah ->
@@ -160,6 +123,7 @@ fun SurahReaderScreen(vm: AppViewModel, surahNumber: Int, startAyah: Int) {
                     highlighted = player.currentRef == ayah.ref
                 ) { vm.navigate(Screen.AyahDetail(ayah.surah, ayah.ayah)) }
             }
+            item { Spacer(Modifier.height(16.dp)) }
         }
     }
 }
@@ -167,7 +131,9 @@ fun SurahReaderScreen(vm: AppViewModel, surahNumber: Int, startAyah: Int) {
 @Composable
 fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
     val context = LocalContext.current
-    val ayah = remember(surahNumber, ayahNumber) { vm.content.ayah(surahNumber, ayahNumber) }
+    val clipboard = LocalClipboardManager.current
+    val data = vm.mushafData
+    val ayah = data?.ayah(surahNumber, ayahNumber)
     val packages by vm.audioPackages.collectAsState()
     val bookmarks by vm.bookmarks.collectAsState()
     if (ayah == null) {
@@ -178,38 +144,50 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
         return
     }
     val surah = vm.surahs.firstOrNull { it.number == surahNumber }
-    val tafsir = remember(surahNumber, ayahNumber) { vm.content.tafsir(surahNumber, ayahNumber) }
-    val isBookmark = bookmarks.any { it.surah == surahNumber && it.ayah == ayahNumber && it.kind == "bookmark" }
-    val isFavorite = bookmarks.any { it.surah == surahNumber && it.ayah == ayahNumber && it.kind == "favorite" }
+    val page = data.pageOfAyah(surahNumber, ayahNumber)
+    val tafsir by produceState<String?>(initialValue = null, surahNumber, ayahNumber) {
+        value = vm.tafsir(surahNumber, ayahNumber)
+    }
+    val isBookmark = bookmarks.any {
+        it.surah == surahNumber && it.ayah == ayahNumber && it.kind == "bookmark"
+    }
+    val isFavorite = bookmarks.any {
+        it.surah == surahNumber && it.ayah == ayahNumber && it.kind == "favorite"
+    }
 
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             ScreenHeader(
                 "سورة ${surah?.nameAr ?: ""} — الآية ${arabicDigits(ayahNumber)}",
                 onBack = { vm.back() },
-                subtitle = "صفحة ${arabicDigits(ayah.page)} • الجزء ${arabicDigits(ayah.juz)}" +
+                subtitle = "صفحة ${arabicDigits(page)} • الجزء ${arabicDigits(ayah.juz)}" +
                     if (ayah.sajda) " • آية سجدة" else ""
             )
         }
         item {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
             ) {
-                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     if (ayahNumber == 1 && surahNumber != 1 && surahNumber != 9) {
                         Text(
-                            vm.basmala, fontFamily = FontFamily.Serif,
+                            vm.basmala, fontFamily = AmiriQuranFamily,
                             fontSize = vm.fontSizeSp.sp, textAlign = TextAlign.Center,
-                            lineHeight = (vm.fontSizeSp * 1.8f).sp
+                            lineHeight = (vm.fontSizeSp * 1.9f).sp
                         )
                         Spacer(Modifier.height(10.dp))
                     }
                     Text(
-                        ayah.textUthmani, fontFamily = FontFamily.Serif,
+                        ayah.textUthmani, fontFamily = AmiriQuranFamily,
                         fontSize = (vm.fontSizeSp + 4).sp,
-                        lineHeight = ((vm.fontSizeSp + 4) * 1.9f).sp,
+                        lineHeight = ((vm.fontSizeSp + 4) * 2f).sp,
                         textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(10.dp))
@@ -228,7 +206,8 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                 ) {
                     Icon(
                         Icons.Filled.Bookmark, contentDescription = null,
-                        tint = if (isBookmark) Gold else MaterialTheme.colorScheme.onSurface
+                        tint = if (isBookmark) Gold
+                        else MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.size(6.dp))
                     Text(if (isBookmark) "محفوظة" else "علامة")
@@ -239,7 +218,8 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                 ) {
                     Icon(
                         Icons.Filled.Favorite, contentDescription = null,
-                        tint = if (isFavorite) Gold else MaterialTheme.colorScheme.onSurface
+                        tint = if (isFavorite) Gold
+                        else MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(Modifier.size(6.dp))
                     Text(if (isFavorite) "مفضلة" else "تفضيل")
@@ -252,6 +232,17 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                     Spacer(Modifier.size(6.dp))
                     Text("مشاركة")
                 }
+                OutlinedButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(ayah.textUthmani))
+                        vm.showToast("نُسخ نص الآية")
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = null)
+                    Spacer(Modifier.size(6.dp))
+                    Text("نسخ")
+                }
             }
             Spacer(Modifier.height(8.dp))
             Row(
@@ -259,7 +250,7 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { vm.navigate(Screen.Mushaf(ayah.page)) },
+                    onClick = { vm.navigate(Screen.Mushaf(page, surahNumber, ayahNumber)) },
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Filled.MenuBook, contentDescription = null)
@@ -267,14 +258,14 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                     Text("في المصحف")
                 }
                 Button(
-                    onClick = { vm.navigate(Screen.Audio) },
+                    onClick = {
+                        vm.playFromAyah(surahNumber, ayahNumber) { vm.showToast(it) }
+                    },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.Headphones, contentDescription = null)
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
                     Spacer(Modifier.size(6.dp))
-                    Text(
-                        if (packages.isEmpty()) "استيراد تلاوة" else "الاستماع"
-                    )
+                    Text("تشغيل من الآية")
                 }
                 Button(
                     onClick = {
@@ -291,43 +282,51 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
             }
             if (packages.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Button(
+                OutlinedButton(
                     onClick = {
                         val pkg = packages.first()
-                        vm.playPackage(pkg, surahNumber, ayahNumber, surahNumber, ayahNumber)
+                        vm.playPackage(pkg, surahNumber, ayahNumber, surahNumber, Int.MAX_VALUE)
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 ) {
                     Icon(Icons.Filled.Headphones, contentDescription = null)
                     Spacer(Modifier.size(6.dp))
-                    Text("تشغيل هذه الآية (${packages.first().name})")
+                    Text("تشغيل من مكتبتي (${packages.first().name})")
                 }
             }
         }
         item {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
-                shape = RoundedCornerShape(20.dp)
+                shape = RoundedCornerShape(22.dp)
             ) {
                 Column(Modifier.padding(18.dp)) {
                     Text(
-                        "التفسير الميسّر", fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold, fontSize = 20.sp, color = Gold
+                        "التفسير الميسّر", fontFamily = AmiriQuranFamily,
+                        fontWeight = FontWeight.Bold, fontSize = 21.sp, color = Gold
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        tafsir ?: "لا يوجد تفسير مضمّن لهذه الآية.",
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                    if (tafsir == null) {
+                        CircularProgressIndicator(
+                            color = Gold, modifier = Modifier.size(22.dp)
+                        )
+                    } else {
+                        Text(
+                            tafsir ?: "لا يوجد تفسير مضمّن لهذه الآية.",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "المصدر: التفسير الميسّر — مجمع الملك فهد لطباعة المصحف الشريف، " +
-                            "عبر QuranEnc.com (arabic_moyassar، الإصدار 1.0.1)، يُعرض دون تغيير.",
+                        "المصدر: التفسير الميسّر — مجمع الملك فهد لطباعة المصحف " +
+                            "الشريف، عبر QuranEnc.com (arabic_moyassar، الإصدار " +
+                            "${vm.metaMap["tafsir_version"] ?: "1.0.1"})، يُعرض دون تغيير.",
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -346,24 +345,41 @@ fun shareVerseImage(context: Context, ayah: Ayah, surahName: String) {
     }
     canvas.drawRect(48f, 48f, width - 48f, height - 48f, gold)
     canvas.drawRect(72f, 72f, width - 72f, height - 72f, gold)
+    // Corner diamonds (original ornament)
+    val diamondPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(227, 199, 102)
+        style = Paint.Style.FILL
+    }
+    for ((cx, cy) in listOf(48f to 48f, width - 48f to 48f, 48f to height - 48f,
+        width - 48f to height - 48f)) {
+        val path = android.graphics.Path().apply {
+            moveTo(cx, cy - 26f)
+            lineTo(cx + 26f, cy)
+            lineTo(cx, cy + 26f)
+            lineTo(cx - 26f, cy)
+            close()
+        }
+        canvas.drawPath(path, diamondPaint)
+    }
 
+    val typeface = readerTypeface(context, READER_FONT_AMIRI)
     val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.rgb(227, 199, 102)
-        textSize = 54f
-        typeface = Typeface.SERIF
+        textSize = 60f
+        this.typeface = typeface
         textAlign = Paint.Align.CENTER
     }
-    canvas.drawText("رَتِّل", width / 2f, 190f, titlePaint)
+    canvas.drawText("رَتِّل", width / 2f, 200f, titlePaint)
 
     val versePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.rgb(251, 246, 233)
-        textSize = 62f
-        typeface = Typeface.SERIF
+        textSize = 64f
+        this.typeface = typeface
     }
     val layout = StaticLayout.Builder
         .obtain(ayah.textUthmani, 0, ayah.textUthmani.length, versePaint, width - 240)
         .setAlignment(Layout.Alignment.ALIGN_CENTER)
-        .setLineSpacing(28f, 1.25f)
+        .setLineSpacing(34f, 1.3f)
         .build()
     canvas.save()
     canvas.translate(120f, (height - layout.height) / 2f)
@@ -372,12 +388,13 @@ fun shareVerseImage(context: Context, ayah: Ayah, surahName: String) {
 
     val refPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.rgb(227, 199, 102)
-        textSize = 44f
-        typeface = Typeface.SERIF
+        textSize = 46f
+        this.typeface = typeface
         textAlign = Paint.Align.CENTER
     }
     canvas.drawText(
-        "سورة $surahName — الآية ${ayah.ayah}", width / 2f, height - 150f, refPaint
+        "سورة $surahName — الآية ${arabicDigits(ayah.ayah)}",
+        width / 2f, height - 150f, refPaint
     )
 
     val dir = File(context.cacheDir, "shared").apply { mkdirs() }

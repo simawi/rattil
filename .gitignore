@@ -10,3 +10,4 @@ app/src/main/res/**/*.png
 gradle/wrapper/gradle-wrapper.jar
 icon-512.png
 dist/
+app/src/main/res/font/*.ttf

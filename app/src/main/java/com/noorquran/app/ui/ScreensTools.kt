@@ -31,17 +31,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.NightsStay
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WbSunny
@@ -74,12 +67,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.noorquran.app.audio.RECITER_SLOTS
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import com.noorquran.app.reminders.Reminders
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -105,8 +109,8 @@ fun MemorizationScreen(vm: AppViewModel) {
     var surahMenu by remember { mutableStateOf(false) }
 
     val surah = vm.surahs.firstOrNull { it.number == surahNumber }
-    val ayahs = remember(surahNumber, fromAyah, toAyah) {
-        vm.content.ayahsOfSurah(surahNumber)
+    val ayahs = remember(surahNumber, fromAyah, toAyah, vm.mushafData) {
+        (vm.mushafData?.ayahsOfSurah(surahNumber) ?: emptyList())
             .filter { it.ayah in fromAyah..maxOf(fromAyah, toAyah) }
     }
     val today = LocalDate.now().toEpochDay()
@@ -315,25 +319,44 @@ fun NumberField(label: String, value: Int, modifier: Modifier, onChange: (Int) -
 
 @Composable
 fun KhatmahScreen(vm: AppViewModel) {
+    val context = LocalContext.current
     val khatmah by vm.khatmah.collectAsState()
+    val settings by vm.settings.collectAsState()
+    val data = vm.mushafData
     var customDays by remember { mutableStateOf("30") }
+    var confirmCancel by remember { mutableStateOf(false) }
     val k = khatmah
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) Toast.makeText(
+            context, "لن تصل التذكيرات دون إذن الإشعارات", Toast.LENGTH_LONG
+        ).show()
+    }
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            ScreenHeader("الختمة", onBack = { vm.back() },
-                subtitle = "خطة قراءة يومية حتى إتمام المصحف")
+            ScreenHeader(
+                "الختمة", onBack = { vm.back() },
+                subtitle = "خطة قراءة يومية حتى إتمام المصحف"
+            )
         }
-        if (k == null || !k.active && k.completedPages >= 604) {
+        if (k == null || k.completedPages >= 604) {
             item {
-                Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(16.dp)) {
+                Card(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Column(Modifier.padding(18.dp)) {
                         if (k != null && k.completedPages >= 604) {
-                            Text("تقبّل الله — أتممت الختمة 🎉", fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp, color = Gold)
+                            Text(
+                                "تقبّل الله — أتممت الختمة",
+                                fontWeight = FontWeight.Bold, fontSize = 20.sp,
+                                fontFamily = AmiriQuranFamily, color = Gold
+                            )
                             Spacer(Modifier.height(8.dp))
                         }
                         Text("اختر مدة الختمة:", fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(7, 15, 30, 60, 90).forEach { days ->
                                 FilterChip(
@@ -343,6 +366,13 @@ fun KhatmahScreen(vm: AppViewModel) {
                                 )
                             }
                         }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "كلما قصرت المدة زاد ورد اليوم: ٣٠ يومًا تعني نحو " +
+                                "٢١ صفحة يوميًا (جزء تقريبًا).",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Spacer(Modifier.height(12.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -350,67 +380,215 @@ fun KhatmahScreen(vm: AppViewModel) {
                         ) {
                             OutlinedTextField(
                                 value = customDays,
-                                onValueChange = { customDays = it.filter { c -> c.isDigit() } },
+                                onValueChange = {
+                                    customDays = it.filter { c -> c.isDigit() }
+                                },
                                 label = { Text("مدة مخصصة (أيام)") },
                                 singleLine = true, modifier = Modifier.weight(1f)
                             )
                             Button(onClick = {
-                                customDays.toIntOrNull()?.takeIf { it in 1..365 }
-                                    ?.let { vm.startKhatmah(it) }
+                                val days = customDays.toIntOrNull()
+                                if (days != null && days in 1..365) {
+                                    vm.startKhatmah(days)
+                                } else {
+                                    vm.showToast("أدخل مدة بين يوم و٣٦٥ يومًا")
+                                }
                             }) { Text("ابدأ") }
                         }
                     }
                 }
             }
         } else {
+            val info = vm.wirdInfo(k)
+            val streak = settings["wird_streak"]?.toIntOrNull() ?: 0
+            val startAyah = data?.pageFirstAyah?.get(info.startPage)
+            val endAyah = data?.pageLastAyah?.get(info.endPage)
             item {
-                val daily = vm.khatmahDailyPages(k)
-                val todayDone = k.lastDoneEpochDay == LocalDate.now().toEpochDay()
-                val elapsed = (LocalDate.now().toEpochDay() - k.startEpochDay + 1).toInt()
-                Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(16.dp)) {
+                Card(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Emerald)
+                ) {
+                    Column(Modifier.padding(20.dp)) {
                         Text(
-                            "ختمة ${arabicDigits(k.days)} يومًا — اليوم ${arabicDigits(elapsed.coerceAtLeast(1))}",
-                            fontWeight = FontWeight.Bold, fontSize = 18.sp
+                            "ختمة ${arabicDigits(k.days)} يومًا — " +
+                                "اليوم ${arabicDigits(info.elapsedDays)}",
+                            color = GoldSoft, fontFamily = AmiriQuranFamily,
+                            fontWeight = FontWeight.Bold, fontSize = 23.sp
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(
                             progress = { k.completedPages / 604f },
-                            modifier = Modifier.fillMaxWidth().height(12.dp), color = Gold
+                            modifier = Modifier.fillMaxWidth().height(12.dp)
+                                .clip(RoundedCornerShape(6.dp)),
+                            color = GoldSoft, trackColor = Ivory.copy(alpha = 0.25f)
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         Text(
                             "أنجزت ${arabicDigits(k.completedPages)} من ٦٠٤ صفحات " +
-                                "(${arabicDigits((k.completedPages * 100 / 604))}٪) • " +
-                                "الصفحة الحالية ${arabicDigits(k.currentPage)} • " +
-                                "ورد اليوم ${arabicDigits(daily)} صفحات",
-                            fontSize = 14.sp
+                                "(${arabicDigits(k.completedPages * 100 / 604)}٪)\n" +
+                                "أوراد سابقة: ${arabicDigits(info.previousWirds)} • " +
+                                "ورد اليوم: صفحات ${arabicDigits(info.startPage)}–" +
+                                "${arabicDigits(info.endPage)} • " +
+                                "أوراد قادمة: ${arabicDigits(info.upcomingWirds)}\n" +
+                                when {
+                                    info.lagDays > 0 ->
+                                        "متأخر ${arabicDigits(info.lagDays)} يوم عن الخطة"
+                                    info.aheadDays > 0 ->
+                                        "متقدّم ${arabicDigits(info.aheadDays)} يوم على الخطة"
+                                    info.doneToday -> "أتممت ورد اليوم ✓ — على الخطة"
+                                    else -> "على الخطة"
+                                } +
+                                if (streak > 1) {
+                                    " • سلسلة ${arabicDigits(streak)} أيام متتالية"
+                                } else "",
+                            color = Ivory, fontSize = 14.sp, lineHeight = 25.sp
                         )
-                        Spacer(Modifier.height(14.dp))
+                        if (startAyah != null && endAyah != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "ورد اليوم من سورة " +
+                                    "${data.surah(startAyah.surah)?.nameAr ?: ""}، " +
+                                    "الآية ${arabicDigits(startAyah.ayah)} إلى سورة " +
+                                    "${data.surah(endAyah.surah)?.nameAr ?: ""}، " +
+                                    "الآية ${arabicDigits(endAyah.ayah)}",
+                                color = GoldSoft, fontSize = 13.sp
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
                         Button(
-                            onClick = { vm.khatmahMarkToday() },
-                            enabled = !todayDone,
+                            onClick = {
+                                if (startAyah != null) {
+                                    vm.navigate(
+                                        Screen.Mushaf(
+                                            info.startPage,
+                                            startAyah.surah, startAyah.ayah
+                                        )
+                                    )
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth().height(52.dp)
                         ) {
-                            Icon(Icons.Filled.CheckCircle, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(if (todayDone) "أنجزت ورد اليوم ✓" else "أنجزت ورد اليوم")
+                            Icon(Icons.Filled.MenuBook, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("اقرأ ورد اليوم")
                         }
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
-                                onClick = { vm.navigate(Screen.Mushaf(k.currentPage)) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("افتح صفحة الورد") }
+                                onClick = { vm.markWirdDone() },
+                                modifier = Modifier.weight(1f).height(50.dp)
+                            ) {
+                                Icon(
+                                    Icons.Filled.CheckCircle, contentDescription = null,
+                                    tint = GoldSoft
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (info.doneToday) "أتممت وردًا إضافيًا"
+                                    else "أتممت القراءة",
+                                    color = Ivory
+                                )
+                            }
                             OutlinedButton(
-                                onClick = { vm.clearKhatmah() },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("إلغاء الخطة") }
+                                onClick = { confirmCancel = true },
+                                modifier = Modifier.weight(1f).height(50.dp)
+                            ) { Text("إلغاء الخطة", color = Ivory) }
+                        }
+                    }
+                }
+            }
+            // Upcoming wirds list
+            item {
+                Text(
+                    "الأوراد القادمة", fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+            val upcoming = (1..minOf(7, info.upcomingWirds)).map { offset ->
+                val start = info.endPage + 1 + (offset - 1) * info.dailyPages
+                val end = minOf(604, start + info.dailyPages - 1)
+                Triple(offset, start, end)
+            }
+            items(upcoming) { (offset, start, end) ->
+                val first = data?.pageFirstAyah?.get(start)
+                val last = data?.pageLastAyah?.get(end)
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AyahNumberBadge(info.previousWirds + 1 + offset)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                "صفحات ${arabicDigits(start)}–${arabicDigits(end)}",
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (first != null && last != null) {
+                                Text(
+                                    "من سورة ${data.surah(first.surah)?.nameAr ?: ""} " +
+                                        "${arabicDigits(first.ayah)} إلى سورة " +
+                                        "${data.surah(last.surah)?.nameAr ?: ""} " +
+                                        arabicDigits(last.ayah),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+        item {
+            Card(
+                Modifier.fillMaxWidth().padding(16.dp),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("تذكير الورد اليومي", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    ReminderRow(
+                        title = "تذكير ورد القراءة",
+                        enabled = settings["reminder_wird_enabled"] == "1",
+                        hour = settings["reminder_wird_hour"]?.toIntOrNull() ?: 6,
+                        minute = settings["reminder_wird_minute"]?.toIntOrNull() ?: 0,
+                        onChange = { enabled, hour, minute ->
+                            if (enabled && Build.VERSION.SDK_INT >= 33) {
+                                notificationPermission.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            }
+                            vm.putSetting("reminder_wird_enabled", if (enabled) "1" else "0")
+                            vm.putSetting("reminder_wird_hour", "$hour")
+                            vm.putSetting("reminder_wird_minute", "$minute")
+                            Reminders.saveAndSchedule(
+                                context, Reminders.KIND_WIRD, hour, minute, enabled
+                            )
+                        }
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+    if (confirmCancel) {
+        AlertDialog(
+            onDismissRequest = { confirmCancel = false },
+            title = { Text("إلغاء خطة الختمة؟") },
+            text = { Text("سيُحذف تقدّم الختمة الحالية. علاماتك وحفظك لا يتأثران.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmCancel = false
+                    vm.clearKhatmah()
+                }) { Text("إلغاء الخطة") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmCancel = false }) { Text("تراجع") }
+            }
+        )
     }
 }
 
@@ -418,70 +596,170 @@ fun KhatmahScreen(vm: AppViewModel) {
 
 @Composable
 fun AdhkarScreen(vm: AppViewModel) {
-    val (chapters, entries) = remember { vm.content.adhkar() }
+    val adhkar by vm.adhkarData.collectAsState()
+    val chapters = adhkar?.first ?: emptyList()
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            ScreenHeader("الأذكار — حصن المسلم", onBack = { vm.back() },
-                subtitle = "٢٦٧ ذكرًا في ١٣٢ بابًا • يعمل دون إنترنت")
+            ScreenHeader(
+                "الأذكار — حصن المسلم", onBack = null,
+                subtitle = "٢٦٧ ذكرًا في ١٣٢ بابًا • يعمل دون إنترنت"
+            )
         }
+        // Morning / evening hero cards (chapter 27 in the source data
+        // combines both; each card opens that chapter).
         item {
+            Column(
+                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AdhkarHeroCard(
+                    title = "أذكار الصباح",
+                    subtitle = "باب أذكار الصباح والمساء من حصن المسلم",
+                    icon = Icons.Filled.WbSunny,
+                    gradient = listOf(Color(0xFF0E4D4A), Color(0xFF17877B)),
+                    onClick = { vm.navigate(Screen.AdhkarChapter(27)) }
+                )
+                AdhkarHeroCard(
+                    title = "أذكار المساء",
+                    subtitle = "باب أذكار الصباح والمساء من حصن المسلم",
+                    icon = Icons.Filled.NightsStay,
+                    gradient = listOf(Color(0xFF0A3A2B), Color(0xFF123B2A)),
+                    onClick = { vm.navigate(Screen.AdhkarChapter(27)) }
+                )
+            }
+            Text(
+                "كل أبواب حصن المسلم", fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
+        // Two-column chapter grid (chunked rows inside the LazyColumn).
+        val rows = chapters.chunked(2)
+        items(rows) { row ->
             Row(
-                Modifier.fillMaxWidth().padding(16.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Button(onClick = { vm.navigate(Screen.AdhkarChapter(27)) },
-                    modifier = Modifier.weight(1f).height(56.dp)) {
-                    Icon(Icons.Filled.WbSunny, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text("أذكار الصباح")
-                }
-                Button(onClick = { vm.navigate(Screen.AdhkarChapter(27)) },
-                    modifier = Modifier.weight(1f).height(56.dp)) {
-                    Icon(Icons.Filled.NightsStay, contentDescription = null)
-                    Spacer(Modifier.size(8.dp))
-                    Text("أذكار المساء")
-                }
-            }
-        }
-        items(chapters) { chapter ->
-            Card(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clickable { vm.navigate(Screen.AdhkarChapter(chapter.number)) },
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AyahNumberBadge(chapter.number)
-                    Spacer(Modifier.size(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            if (chapter.number == 27) "أذكار الصباح والمساء" else chapter.title,
-                            fontWeight = FontWeight.SemiBold, fontSize = 16.sp
-                        )
-                        Text(
-                            "${arabicDigits(chapter.count)} ذكرًا",
-                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                for (chapter in row) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(138.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(cardGradient(chapter.number))
+                            .clickable {
+                                vm.navigate(Screen.AdhkarChapter(chapter.number))
+                            }
+                            .padding(14.dp)
+                    ) {
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    adhkarIcon(chapter.number),
+                                    contentDescription = null, tint = GoldSoft,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    arabicDigits(chapter.number), color = GoldSoft,
+                                    fontWeight = FontWeight.Bold, fontSize = 15.sp
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                if (chapter.number == 27) {
+                                    "أذكار الصباح والمساء"
+                                } else {
+                                    "الباب ${arabicDigits(chapter.number)}"
+                                },
+                                color = Ivory, fontFamily = AmiriQuranFamily,
+                                fontWeight = FontWeight.Bold, fontSize = 19.sp,
+                                maxLines = 1
+                            )
+                            Text(
+                                chapter.title, color = Ivory.copy(alpha = 0.85f),
+                                fontSize = 11.sp, maxLines = 2, lineHeight = 15.sp
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                "${arabicDigits(chapter.count)} ذكرًا",
+                                color = GoldSoft, fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
         item {
             Text(
-                "المصدر: OpenDua dataset v0.0.5 (opendua.org) — حصن المسلم لسعيد بن علي بن وهف القحطاني، " +
-                    "بترخيص CC BY 4.0. النصوص كما في المصدر دون تغيير.",
+                "المصدر: OpenDua dataset v0.0.5 (opendua.org) — حصن المسلم " +
+                    "لسعيد بن علي بن وهف القحطاني، بترخيص CC BY 4.0. " +
+                    "النصوص كما في المصدر دون تغيير، وعناوين الأبواب كما في " +
+                    "المصدر (بالإنجليزية).",
                 modifier = Modifier.padding(16.dp), fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
+private fun AdhkarHeroCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    gradient: List<Color>,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(104.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(gradient))
+            .clickable { onClick() }
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(58.dp).clip(CircleShape)
+                    .background(Ivory.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = title, tint = GoldSoft,
+                    modifier = Modifier.size(32.dp))
+            }
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text(
+                    title, color = Ivory, fontFamily = AmiriQuranFamily,
+                    fontWeight = FontWeight.Bold, fontSize = 27.sp
+                )
+                Text(subtitle, color = Ivory.copy(alpha = 0.88f), fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+private fun adhkarIcon(chapter: Int): androidx.compose.ui.graphics.vector.ImageVector =
+    when (chapter % 8) {
+        0 -> Icons.Filled.WbSunny
+        1 -> Icons.Filled.NightsStay
+        2 -> Icons.Filled.Favorite
+        3 -> Icons.Filled.Shield
+        4 -> Icons.Filled.Home
+        5 -> Icons.Filled.DirectionsWalk
+        6 -> Icons.Filled.Restaurant
+        else -> Icons.Filled.Star
+    }
+
+@Composable
 fun AdhkarChapterScreen(vm: AppViewModel, chapterNumber: Int) {
-    val (chapters, entries) = remember { vm.content.adhkar() }
+    val adhkar by vm.adhkarData.collectAsState()
+    val chapters = adhkar?.first ?: emptyList()
+    val entries = adhkar?.second ?: emptyList()
     val chapter = chapters.firstOrNull { it.number == chapterNumber }
     val chapterEntries = entries.filter { it.chapter == chapterNumber }
     var counters by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
@@ -494,12 +772,22 @@ fun AdhkarChapterScreen(vm: AppViewModel, chapterNumber: Int) {
                 subtitle = chapter?.title
             )
         }
+        if (adhkar == null) {
+            item {
+                Box(
+                    Modifier.fillMaxWidth().padding(40.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Gold)
+                }
+            }
+        }
         items(chapterEntries) { entry ->
             Card(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(20.dp)
             ) {
-                Column(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(18.dp)) {
                     Text(
                         "حصن المسلم — رقم ${arabicDigits(entry.ref.toIntOrNull() ?: 0)}",
                         fontSize = 12.sp, color = Gold, fontWeight = FontWeight.Bold
@@ -507,13 +795,14 @@ fun AdhkarChapterScreen(vm: AppViewModel, chapterNumber: Int) {
                     Spacer(Modifier.height(8.dp))
                     entry.texts.forEach { text ->
                         Text(
-                            text.arabic, fontFamily = FontFamily.Serif,
-                            fontSize = 22.sp, lineHeight = 42.sp
+                            text.arabic, fontFamily = AmiriQuranFamily,
+                            fontSize = 24.sp, lineHeight = 48.sp
                         )
                         if (text.times > 1) {
                             Text(
                                 "يُقال ${arabicDigits(text.times)} مرات",
-                                fontSize = 13.sp, color = Gold, fontWeight = FontWeight.Bold
+                                fontSize = 13.sp, color = Gold,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                         Spacer(Modifier.height(8.dp))
@@ -523,20 +812,27 @@ fun AdhkarChapterScreen(vm: AppViewModel, chapterNumber: Int) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Button(
                             onClick = {
-                                counters = counters + (entry.ref to (done + 1).coerceAtMost(target))
+                                counters = counters +
+                                    (entry.ref to (done + 1).coerceAtMost(target))
                             },
                             enabled = done < target
                         ) {
-                            Text(if (done >= target) "أتممت ✓" else "عدّ: ${arabicDigits(done)}/${arabicDigits(target)}")
+                            Text(
+                                if (done >= target) "أتممت ✓"
+                                else "عدّ: ${arabicDigits(done)}/${arabicDigits(target)}"
+                            )
                         }
-                        Spacer(Modifier.size(8.dp))
-                        OutlinedButton(onClick = { counters = counters + (entry.ref to 0) }) {
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = { counters = counters + (entry.ref to 0) }
+                        ) {
                             Text("تصفير")
                         }
                     }
                 }
             }
         }
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -586,7 +882,7 @@ fun TasbihScreen(vm: AppViewModel) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(label, color = GoldSoft, fontFamily = FontFamily.Serif,
+                Text(label, color = GoldSoft, fontFamily = AmiriQuranFamily,
                     fontWeight = FontWeight.Bold, fontSize = 26.sp, textAlign = TextAlign.Center)
                 Text(arabicDigits(count), color = Ivory, fontSize = 56.sp,
                     fontWeight = FontWeight.Bold)
@@ -644,7 +940,7 @@ fun HijriScreen(vm: AppViewModel) {
             OutlinedButton(onClick = { monthOffset-- }) { Text("الشهر السابق") }
             Text(
                 "${HIJRI_MONTHS[month - 1]} ${arabicDigits(year)} هـ",
-                fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 22.sp
+                fontFamily = AmiriQuranFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp
             )
             OutlinedButton(onClick = { monthOffset++ }) { Text("الشهر التالي") }
         }
@@ -687,279 +983,6 @@ fun HijriScreen(vm: AppViewModel) {
             modifier = Modifier.padding(16.dp), fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-// ---------------- Audio ----------------
-
-@Composable
-fun AudioScreen(vm: AppViewModel) {
-    val context = LocalContext.current
-    val packages by vm.audioPackages.collectAsState()
-    val player by vm.player.collectAsState()
-    val settings by vm.settings.collectAsState()
-    var importName by remember { mutableStateOf("") }
-    var importSlot by remember { mutableStateOf("") }
-    var slotMenu by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
-    var ayahRepeat by remember { mutableIntStateOf(1) }
-    var rangeRepeat by remember { mutableIntStateOf(1) }
-    var fromSurah by remember { mutableIntStateOf(1) }
-    var toSurah by remember { mutableIntStateOf(1) }
-
-    val folderPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            message = "جارٍ فحص المجلد واستيراد الملفات…"
-            vm.importPackage(importName, importSlot, uri) { message = it }
-        }
-    }
-
-    LazyColumn(Modifier.fillMaxSize()) {
-        item {
-            ScreenHeader("الصوت والتلاوة", onBack = { vm.back() },
-                subtitle = "تلاوتك من ملفات هاتفك — دون إنترنت")
-        }
-        item {
-            Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("لماذا لا توجد تلاوة مضمّنة؟", fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "تسجيلات القرّاء المشهورين لا يوجد لها ترخيص مفتوح يسمح بتضمينها داخل " +
-                            "التطبيق، وحجم التلاوة الكاملة يقارب ١٫٦–٢٫٨ غيغابايت. لذلك تستورد " +
-                            "حزمة تملك حق استخدامها من هاتفك، ويشغّلها التطبيق آيةً آية مع " +
-                            "تمييز الآية والتشغيل في الخلفية وأزرار شاشة القفل. التفاصيل في " +
-                            "الإعدادات ← المصادر والتراخيص.",
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-        item {
-            Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("استيراد حزمة صوتية", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "اختر مجلدًا فيه ملفات بأسماء SSSAAA.mp3 (ملف لكل آية، مثال 001001.mp3) " +
-                            "أو SSS.mp3 (ملف لكل سورة). تبقى الملفات على هاتفك؛ التطبيق يحفظ مرجعها فقط.",
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = importName, onValueChange = { importName = it },
-                        label = { Text("اسم الحزمة (اختياري)") }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    BoxMenu(
-                        label = if (importSlot.isEmpty()) "خانة قارئ (اختياري)" else importSlot,
-                        expanded = slotMenu,
-                        onExpand = { slotMenu = true },
-                        onDismiss = { slotMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("بدون خانة — حزمة مخصصة") },
-                            onClick = { importSlot = ""; slotMenu = false }
-                        )
-                        RECITER_SLOTS.forEach { slot ->
-                            DropdownMenuItem(
-                                text = { Text(slot) },
-                                onClick = { importSlot = slot; slotMenu = false }
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = { folderPicker.launch(null) },
-                        modifier = Modifier.fillMaxWidth().height(52.dp)
-                    ) {
-                        Icon(Icons.Filled.FolderOpen, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("اختيار مجلد التلاوة من الهاتف")
-                    }
-                    if (message.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(message, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
-        if (packages.isEmpty()) {
-            item {
-                EmptyState(
-                    "لا حزم صوتية بعد",
-                    "استورد مجلد تلاوة من هاتفك لتبدأ الاستماع. خانات القرّاء العشرة في " +
-                        "قائمة الاستيراد جاهزة لتسمية حزمتك باسم القارئ الذي تملك ملفاته."
-                )
-            }
-        }
-        items(packages) { pkg ->
-            Card(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(18.dp)
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(pkg.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                            Text(
-                                "${arabicDigits(pkg.fileCount)} ملفًا • مستوردة من هاتفك" +
-                                    if (pkg.slot.isNotEmpty()) " • خانة: ${pkg.slot}" else "",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(onClick = { vm.togglePackageFavorite(pkg) }) {
-                            Icon(
-                                Icons.Filled.Star, contentDescription = "مفضلة",
-                                tint = if (pkg.isFavorite) Gold
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(onClick = { vm.deletePackage(pkg) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "حذف الحزمة")
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        NumberField("من سورة", fromSurah, Modifier.weight(1f)) {
-                            fromSurah = it.coerceIn(1, 114)
-                        }
-                        NumberField("إلى سورة", toSurah, Modifier.weight(1f)) {
-                            toSurah = it.coerceIn(fromSurah, 114)
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("تكرار الآية:", fontSize = 13.sp)
-                        IconButton(onClick = { ayahRepeat = (ayahRepeat - 1).coerceAtLeast(1) }) {
-                            Icon(Icons.Filled.Remove, contentDescription = "إنقاص")
-                        }
-                        Text(arabicDigits(ayahRepeat), fontWeight = FontWeight.Bold)
-                        IconButton(onClick = { ayahRepeat = (ayahRepeat + 1).coerceAtMost(100) }) {
-                            Icon(Icons.Filled.Add, contentDescription = "زيادة")
-                        }
-                        Text("تكرار المقطع:", fontSize = 13.sp)
-                        IconButton(onClick = { rangeRepeat = (rangeRepeat - 1).coerceAtLeast(1) }) {
-                            Icon(Icons.Filled.Remove, contentDescription = "إنقاص")
-                        }
-                        Text(arabicDigits(rangeRepeat), fontWeight = FontWeight.Bold)
-                        IconButton(onClick = { rangeRepeat = (rangeRepeat + 1).coerceAtMost(100) }) {
-                            Icon(Icons.Filled.Add, contentDescription = "زيادة")
-                        }
-                    }
-                    Button(
-                        onClick = {
-                            vm.playPackage(
-                                pkg, fromSurah, 1, toSurah, Int.MAX_VALUE,
-                                ayahRepeat, rangeRepeat
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth().height(50.dp)
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("تشغيل")
-                    }
-                }
-            }
-        }
-        item {
-            // Player controls
-            Card(
-                Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Emerald)
-            ) {
-                Column(
-                    Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        when {
-                            player.currentRef != null -> {
-                                val parts = player.currentRef!!.split(":")
-                                val name = vm.surahs.firstOrNull {
-                                    it.number == parts[0].toIntOrNull()
-                                }?.nameAr ?: ""
-                                if (parts.getOrNull(1) == "0") "سورة $name"
-                                else "سورة $name — الآية ${arabicDigits(parts.getOrNull(1)?.toIntOrNull() ?: 0)}"
-                            }
-                            settings["listen_ref"] != null -> "آخر استماع محفوظ — اضغط تشغيل حزمة للمتابعة"
-                            else -> "المشغّل جاهز عند استيراد حزمة"
-                        },
-                        color = GoldSoft, fontWeight = FontWeight.Bold
-                    )
-                    if (player.packageName.isNotEmpty()) {
-                        Text(player.packageName, color = Ivory, fontSize = 13.sp)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        IconButton(onClick = { vm.previousTrack() }) {
-                            Icon(Icons.Filled.SkipPrevious, contentDescription = "السابق", tint = Ivory)
-                        }
-                        Button(onClick = { vm.togglePlayPause() }) {
-                            Icon(
-                                if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (player.isPlaying) "إيقاف" else "تشغيل"
-                            )
-                            Spacer(Modifier.size(6.dp))
-                            Text(if (player.isPlaying) "إيقاف مؤقت" else "تشغيل")
-                        }
-                        IconButton(onClick = { vm.nextTrack() }) {
-                            Icon(Icons.Filled.SkipNext, contentDescription = "التالي", tint = Ivory)
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).forEach { speed ->
-                            FilterChip(
-                                selected = player.speed == speed,
-                                onClick = { vm.setSpeed(speed) },
-                                label = { Text("${speed}×") }
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(Icons.Filled.Timer, contentDescription = null, tint = Ivory)
-                        Text("مؤقّت النوم:", color = Ivory, fontSize = 13.sp)
-                        listOf(5, 15, 30, 60).forEach { minutes ->
-                            FilterChip(
-                                selected = player.sleepMinutesLeft == minutes,
-                                onClick = { vm.setSleepTimer(minutes) },
-                                label = { Text("${arabicDigits(minutes)}د") }
-                            )
-                        }
-                        FilterChip(
-                            selected = player.sleepMinutesLeft == null,
-                            onClick = { vm.setSleepTimer(null) },
-                            label = { Text("إيقاف") }
-                        )
-                    }
-                    if (player.sleepMinutesLeft != null) {
-                        Text(
-                            "سيتوقف التشغيل بعد ${arabicDigits(player.sleepMinutesLeft!!)} دقيقة",
-                            color = GoldSoft, fontSize = 12.sp
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -1014,7 +1037,7 @@ fun SettingsScreen(vm: AppViewModel) {
     LazyColumn(Modifier.fillMaxSize()) {
         item { ScreenHeader("الإعدادات", onBack = { vm.back() }) }
         item {
-            Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(18.dp)) {
+            Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.padding(16.dp)) {
                     Text("المظهر", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Spacer(Modifier.height(8.dp))
@@ -1029,8 +1052,56 @@ fun SettingsScreen(vm: AppViewModel) {
                             }
                     }
                     Spacer(Modifier.height(16.dp))
+                    Text("صفحة المصحف", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "auto" to "حسب المظهر", "paper" to "ورقية فاتحة",
+                            "night" to "ليلية داكنة"
+                        ).forEach { (value, label) ->
+                            FilterChip(
+                                selected = vm.readerTheme == value,
+                                onClick = { vm.putSetting("reader_theme", value) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text("خط المصحف", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = vm.readerFont == READER_FONT_AMIRI,
+                            onClick = { vm.putSetting("reader_font", READER_FONT_AMIRI) },
+                            label = { Text("أميري قرآن") }
+                        )
+                        FilterChip(
+                            selected = vm.readerFont == READER_FONT_SCHEHERAZADE,
+                            onClick = {
+                                vm.putSetting("reader_font", READER_FONT_SCHEHERAZADE)
+                            },
+                            label = { Text("شهرزاد الجديد") }
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
                     Text(
-                        "حجم خط المصحف: ${arabicDigits(vm.fontSizeSp.toInt())}",
+                        "حجم خط المصحف: ${arabicDigits((vm.mushafZoom * 100).toInt())}٪",
+                        fontWeight = FontWeight.Bold
+                    )
+                    Slider(
+                        value = vm.mushafZoom,
+                        onValueChange = { vm.putSetting("mushaf_zoom", "$it") },
+                        valueRange = 0.8f..1.3f, steps = 9
+                    )
+                    Text(
+                        vm.basmala, fontFamily = readerFontFamily(vm.readerFont),
+                        fontSize = (24f * vm.mushafZoom).sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "حجم خط قارئ السور: ${arabicDigits(vm.fontSizeSp.toInt())}",
                         fontWeight = FontWeight.Bold
                     )
                     Slider(
@@ -1038,18 +1109,37 @@ fun SettingsScreen(vm: AppViewModel) {
                         onValueChange = { vm.putSetting("font_size", "${it.toInt()}") },
                         valueRange = 18f..44f, steps = 25
                     )
-                    Text(
-                        vm.basmala, fontFamily = FontFamily.Serif,
-                        fontSize = vm.fontSizeSp.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
                 }
             }
         }
         item {
             Card(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("القراءة والتلاوة", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Spacer(Modifier.height(8.dp))
+                    SettingSwitchRow(
+                        title = "متابعة التلاوة في المصحف",
+                        subtitle = "تنتقل الصفحة تلقائيًا مع الآية الجارية",
+                        checked = vm.followAudio,
+                        onChange = { vm.putSetting("follow_audio", if (it) "1" else "0") }
+                    )
+                    SettingSwitchRow(
+                        title = "إبقاء الشاشة مضيئة أثناء القراءة",
+                        subtitle = "داخل المصحف فقط",
+                        checked = vm.keepAwake,
+                        onChange = { vm.putSetting("keep_awake", if (it) "1" else "0") }
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        item {
+            Card(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(20.dp)
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text("التذكيرات اليومية", fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -1061,7 +1151,9 @@ fun SettingsScreen(vm: AppViewModel) {
                         minute = settings["reminder_wird_minute"]?.toIntOrNull() ?: 0,
                         onChange = { enabled, hour, minute ->
                             if (enabled && Build.VERSION.SDK_INT >= 33) {
-                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                notificationPermission.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
                             }
                             vm.putSetting("reminder_wird_enabled", if (enabled) "1" else "0")
                             vm.putSetting("reminder_wird_hour", "$hour")
@@ -1078,7 +1170,9 @@ fun SettingsScreen(vm: AppViewModel) {
                         minute = settings["reminder_adhkar_minute"]?.toIntOrNull() ?: 0,
                         onChange = { enabled, hour, minute ->
                             if (enabled && Build.VERSION.SDK_INT >= 33) {
-                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                notificationPermission.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
                             }
                             vm.putSetting("reminder_adhkar_enabled", if (enabled) "1" else "0")
                             vm.putSetting("reminder_adhkar_hour", "$hour")
@@ -1090,16 +1184,22 @@ fun SettingsScreen(vm: AppViewModel) {
                     )
                 }
             }
+            Spacer(Modifier.height(16.dp))
         }
         item {
-            Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(18.dp)) {
+            Card(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(20.dp)
+            ) {
                 Column(Modifier.padding(16.dp)) {
                     Text("النسخ الاحتياطي", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "يحفظ العلامات والتقدّم والإعدادات في ملف تختاره على هاتفك. " +
-                            "لا يُرفع أي شيء إلى الإنترنت.",
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                            "لا يُرفع أي شيء إلى الإنترنت. ملفات التلاوة المنزّلة " +
+                            "والمستوردة لا تدخل في النسخة.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1108,7 +1208,9 @@ fun SettingsScreen(vm: AppViewModel) {
                             modifier = Modifier.weight(1f)
                         ) { Text("تصدير نسخة") }
                         OutlinedButton(
-                            onClick = { backupOpener.launch(arrayOf("application/json", "*/*")) },
+                            onClick = {
+                                backupOpener.launch(arrayOf("application/json", "*/*"))
+                            },
                             modifier = Modifier.weight(1f)
                         ) { Text("استعادة نسخة") }
                     }
@@ -1118,30 +1220,72 @@ fun SettingsScreen(vm: AppViewModel) {
                     }
                 }
             }
+            Spacer(Modifier.height(16.dp))
         }
         item {
             Card(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                    .clickable { vm.navigate(Screen.Downloads) },
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("إدارة التنزيلات", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(
+                        "حجم التلاوات المنزّلة وحذفها من الهاتف",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Card(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                     .clickable { vm.navigate(Screen.Licenses) },
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(20.dp)
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text("المصادر والتراخيص", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(
-                        "النص: Tanzil • التفسير: مجمع الملك فهد عبر QuranEnc • الأذكار: OpenDua",
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        "النص: Tanzil • التخطيط: QUL • التفسير: QuranEnc • " +
+                            "التلاوة: MP3Quran.net • الأذكار: OpenDua • الخطوط: OFL",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "رَتِّل — RATTIL — الإصدار ١٫٠٫٠\nلا إذن إنترنت، لا حسابات، لا إعلانات، لا تتبّع.",
+                "رَتِّل — RATTIL — الإصدار ١٫١٫٠\n" +
+                    "القراءة والتفسير والأذكار دون إنترنت؛ الإنترنت لبثّ التلاوة " +
+                    "وتنزيلها بطلبك فقط. لا حسابات، لا إعلانات، لا تتبّع.",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 textAlign = TextAlign.Center, fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+@Composable
+fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(
+                subtitle, fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -1166,70 +1310,142 @@ fun ReminderRow(
             TimePickerDialog(context, { _, h, m -> onChange(enabled, h, m) }, hour, minute, true)
                 .show()
         }) { Text("الوقت") }
-        Spacer(Modifier.size(8.dp))
+        Spacer(Modifier.width(8.dp))
         Switch(checked = enabled, onCheckedChange = { onChange(it, hour, minute) })
     }
 }
 
 @Composable
 fun LicensesScreen(vm: AppViewModel) {
-    val meta = remember { vm.content.meta() }
+    val context = LocalContext.current
+    val meta = vm.metaMap
+    fun openUrl(url: String) {
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            )
+        }.onFailure { vm.showToast("تعذّر فتح الرابط") }
+    }
     LazyColumn(Modifier.fillMaxSize()) {
         item { ScreenHeader("المصادر والتراخيص", onBack = { vm.back() }) }
         item {
-            Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(18.dp)) {
+            Card(
+                Modifier.fillMaxWidth().padding(16.dp),
+                shape = RoundedCornerShape(20.dp)
+            ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("النص القرآني والبيانات الوصفية", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "مشروع Tanzil (tanzil.net) — النص العثماني الإصدار ${meta["quran_version"] ?: ""}، " +
-                            "بترخيص Creative Commons Attribution 3.0 (CC BY 3.0). يُعرض النص حرفيًا " +
-                            "دون أي تغيير، مع الإسناد ورابط المصدر كما تشترط شروط Tanzil.",
-                        fontSize = 14.sp
+                    LicenseSection(
+                        title = "النص القرآني والبيانات الوصفية",
+                        body = "مشروع Tanzil (tanzil.net) — النص العثماني الإصدار " +
+                            "${meta["quran_version"] ?: ""}، بترخيص Creative Commons " +
+                            "Attribution 3.0 (CC BY 3.0). يُعرض النص حرفيًا دون أي " +
+                            "تغيير، مع الإسناد ورابط المصدر كما تشترط شروط Tanzil.",
+                        linkLabel = "tanzil.net",
+                        onLink = { openUrl("https://tanzil.net") }
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Text("التفسير الميسّر", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "مجمع الملك فهد لطباعة المصحف الشريف، عبر QuranEnc.com " +
-                            "(arabic_moyassar، الإصدار ${meta["tafsir_version"] ?: ""})، يُعرض دون تغيير " +
-                            "مع إسناد الناشر والمصدر وذكر الإصدار وفق شروط QuranEnc.",
-                        fontSize = 14.sp
+                    LicenseSection(
+                        title = "تخطيط صفحات المصحف",
+                        body = "توزيع الآيات على ٦٠٤ صفحات × ١٥ سطرًا (مصحف المدينة، " +
+                            "طبعة مجمع الملك فهد V2 ١٤٢١هـ): Digital Khatt layout " +
+                            "من Quranic Universal Library (QUL)، بترخيص CC BY 4.0. " +
+                            "حُوّلت البيانات إلى صيغة مدمجة تشير إلى نص Tanzil " +
+                            "المضمّن؛ التخطيط نفسه دون تغيير. إطار الصفحة وزخارفه " +
+                            "تصميم أصلي للتطبيق.",
+                        linkLabel = "qul.tarteel.ai — رخصة التخطيط",
+                        onLink = {
+                            openUrl(
+                                "https://qul.tarteel.ai/resources/mushaf-layout/" +
+                                    "digital-khatt-kfgqpc-v2-1421h-print-layout?tab=licence"
+                            )
+                        }
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Text("الأذكار", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "OpenDua dataset v0.0.5 (https://opendua.org)، من Ihsan Labs في Human " +
-                            "Development Fund، مبني على «حصن المسلم» لسعيد بن علي بن وهف القحطاني. " +
-                            "النصوص التحريرية وبنية البيانات مرخّصة CC BY 4.0، ولا يدّعي OpenDua " +
-                            "ملكية النصوص الدينية الأصلية.",
-                        fontSize = 14.sp
+                    LicenseSection(
+                        title = "التفسير الميسّر",
+                        body = "مجمع الملك فهد لطباعة المصحف الشريف، عبر QuranEnc.com " +
+                            "(arabic_moyassar، الإصدار ${meta["tafsir_version"] ?: ""})، " +
+                            "يُعرض دون تغيير مع إسناد الناشر والمصدر وذكر الإصدار " +
+                            "وفق شروط QuranEnc.",
+                        linkLabel = "quranenc.com",
+                        onLink = { openUrl("https://quranenc.com") }
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Text("الصوت", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "لا يوزّع التطبيق أي تسجيلات تلاوة. الصوت كله ملفات يستوردها المستخدم " +
-                            "من هاتفه ويتحمّل مسؤولية ترخيصها.",
-                        fontSize = 14.sp
+                    LicenseSection(
+                        title = "التلاوة الصوتية",
+                        body = "البثّ والتنزيل من MP3Quran.net بطلبك فقط؛ لا يضمّن " +
+                            "التطبيق أي تسجيلات ولا يعيد استضافتها، وتُحفظ " +
+                            "الملفات المنزّلة في تخزين التطبيق الخاص على هاتفك. " +
+                            "إذن MP3Quran المنشور: «All rights are available to " +
+                            "everyone, and we allow any visitor or developer to " +
+                            "copy any material or use any link on the website.» " +
+                            "توقيتات الآيات من واجهتهم مولّدة آليًا وقد تختلف " +
+                            "أجزاءً من الثانية. الحزم المستوردة من هاتفك مسؤولية " +
+                            "ترخيصها عليك.",
+                        linkLabel = "mp3quran.net",
+                        onLink = { openUrl("https://www.mp3quran.net") }
+                    )
+                    LicenseSection(
+                        title = "الأذكار",
+                        body = "OpenDua dataset v0.0.5 (opendua.org)، من Ihsan Labs " +
+                            "في Human Development Fund، مبني على «حصن المسلم» " +
+                            "لسعيد بن علي بن وهف القحطاني. النصوص التحريرية وبنية " +
+                            "البيانات مرخّصة CC BY 4.0، ولا يدّعي OpenDua ملكية " +
+                            "النصوص الدينية الأصلية.",
+                        linkLabel = "opendua.org",
+                        onLink = { openUrl("https://opendua.org") }
+                    )
+                    LicenseSection(
+                        title = "الخطوط",
+                        body = "أميري قرآن (Amiri Quran) وشهرزاد الجديد " +
+                            "(Scheherazade New) — كلاهما برخصة SIL Open Font " +
+                            "License 1.1، ونص الرخصة كامل أدناه.",
+                        linkLabel = null,
+                        onLink = {}
                     )
                 }
             }
         }
         item {
-            Text("نصوص الإشعارات القانونية كاملة", fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 16.dp))
+            Text(
+                "نصوص الإشعارات القانونية كاملة", fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
         }
-        items(listOf("tanzil-notice.txt", "quranenc-muyassar-notice.txt", "opendua-notice.txt")) { file ->
-            val text = remember(file) { vm.content.licenseText(file) }
+        items(
+            listOf(
+                "tanzil-notice.txt", "qul-layout-notice.txt",
+                "quranenc-muyassar-notice.txt", "opendua-notice.txt",
+                "amiri-quran-ofl.txt", "scheherazade-new-ofl.txt"
+            )
+        ) { file ->
+            val text by produceState(initialValue = "", file) {
+                value = vm.licenseText(file)
+            }
             Card(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text(text, modifier = Modifier.padding(14.dp), fontSize = 12.sp)
+                Column(Modifier.padding(14.dp)) {
+                    Text(file, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Gold)
+                    Spacer(Modifier.height(6.dp))
+                    Text(text, fontSize = 12.sp)
+                }
             }
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
+}
+
+@Composable
+private fun LicenseSection(
+    title: String,
+    body: String,
+    linkLabel: String?,
+    onLink: () -> Unit
+) {
+    Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+    Spacer(Modifier.height(6.dp))
+    Text(body, fontSize = 14.sp, lineHeight = 23.sp)
+    if (linkLabel != null) {
+        TextButton(onClick = onLink) { Text(linkLabel) }
+    }
+    Spacer(Modifier.height(12.dp))
 }

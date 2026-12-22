@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,6 +47,7 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? 
             .background(
                 Brush.horizontalGradient(listOf(Emerald, EmeraldLight))
             )
+            .statusBarsPadding()
             .padding(horizontal = 8.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -59,7 +60,7 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? 
         }
         Column {
             Text(
-                title, color = Ivory, fontFamily = FontFamily.Serif,
+                title, color = Ivory, fontFamily = AmiriQuranFamily,
                 fontWeight = FontWeight.Bold, fontSize = 22.sp
             )
             if (subtitle != null) {
@@ -108,7 +109,7 @@ fun SurahHeaderCard(surah: Surah, basmala: String, fontSizeSp: Float) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                "سورة ${surah.nameAr}", color = GoldSoft, fontFamily = FontFamily.Serif,
+                "سورة ${surah.nameAr}", color = GoldSoft, fontFamily = AmiriQuranFamily,
                 fontWeight = FontWeight.Bold, fontSize = 26.sp, textAlign = TextAlign.Center
             )
             Text(
@@ -119,7 +120,7 @@ fun SurahHeaderCard(surah: Surah, basmala: String, fontSizeSp: Float) {
             if (surah.number != 1 && surah.number != 9) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    basmala, color = Ivory, fontFamily = FontFamily.Serif,
+                    basmala, color = Ivory, fontFamily = AmiriQuranFamily,
                     fontSize = (fontSizeSp * 0.95f).sp, textAlign = TextAlign.Center,
                     lineHeight = (fontSizeSp * 1.7f).sp
                 )
@@ -154,7 +155,7 @@ fun AyahRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     if (hidden) "••••••••••••••••" else ayah.textUthmani,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = AmiriQuranFamily,
                     fontSize = fontSizeSp.sp,
                     lineHeight = (fontSizeSp * 1.9f).sp,
                     color = MaterialTheme.colorScheme.onSurface
@@ -184,5 +185,33 @@ fun EmptyState(title: String, body: String) {
             body, style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
         )
+    }
+}
+
+/** Original emerald/gold/teal gradients for large cards (adhkar, home). */
+val CardGradients: List<List<Color>> = listOf(
+    listOf(Color(0xFF0A3A2B), Color(0xFF14624A)),
+    listOf(Color(0xFF0E4D4A), Color(0xFF17877B)),
+    listOf(Color(0xFF5C4A08), Color(0xFFC9A227)),
+    listOf(Color(0xFF123B2A), Color(0xFF2E7D5B)),
+    listOf(Color(0xFF0B3B4D), Color(0xFF17708A)),
+    listOf(Color(0xFF3A2E12), Color(0xFF8A6D1F))
+)
+
+fun cardGradient(index: Int): Brush {
+    val colors = CardGradients[((index % CardGradients.size) + CardGradients.size) %
+        CardGradients.size]
+    return Brush.linearGradient(colors)
+}
+
+fun formatClock(ms: Long): String {
+    val totalSeconds = (ms / 1000).coerceAtLeast(0)
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(java.util.Locale.US, "%d:%02d", minutes, seconds)
     }
 }

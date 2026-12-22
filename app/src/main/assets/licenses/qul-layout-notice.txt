@@ -1,0 +1,31 @@
+Mushaf page layout (Madinah Mushaf, KFGQPC V2 1421H print, 604 pages, 15 lines per page)
+========================================================================================
+
+Digital Khatt(KFGQPC V2 1421H print) layout — Quranic Universal Library (QUL), CC BY 4.0. For the full licence, see https://qul.tarteel.ai/resources/mushaf-layout/digital-khatt-kfgqpc-v2-1421h-print-layout?tab=licence
+
+The page/line layout data in mushaf_layout.json (which page and line every word
+of the Quran sits on, line types, and line alignment) is derived from the above
+QUL resource. It has been converted from the source layout into a compact JSON
+form whose word segments reference the Tanzil Uthmani text bundled in this app;
+the layout itself (page, line and word placement) is unchanged.
+
+Licence summary — Creative Commons Attribution 4.0 International (CC BY 4.0)
+----------------------------------------------------------------------------
+You are free to:
+  - Share — copy and redistribute the material in any medium or format.
+  - Adapt — remix, transform, and build upon the material for any purpose,
+    even commercially.
+Under the following terms:
+  - Attribution — you must give appropriate credit, provide a link to the
+    licence, and indicate if changes were made. You may do so in any reasonable
+    manner, but not in any way that suggests the licensor endorses you or your use.
+  - No additional restrictions — you may not apply legal terms or technological
+    measures that legally restrict others from doing anything the licence permits.
+
+Full licence text: https://creativecommons.org/licenses/by/4.0/legalcode
+Licence deed: https://creativecommons.org/licenses/by/4.0/
+
+Note: this licence covers the layout data compiled by QUL. The Mushaf itself
+(page design and calligraphy) belongs to the King Fahd Glorious Quran Printing
+Complex; the Quran text and fonts used to render the layout have their own
+licences (see the other notice files in this folder).

@@ -8,7 +8,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
@@ -60,10 +59,10 @@ private val DarkColors = darkColorScheme(
 
 private val AppTypography = Typography(
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 28.sp
+        fontFamily = AmiriQuranFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 22.sp
+        fontFamily = AmiriQuranFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp
     ),
     titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp),
     bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 26.sp),
