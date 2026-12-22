@@ -84,6 +84,19 @@ if (System.getenv("KEYSTORE_FILE").isNullOrBlank() ||
         .configureEach { dependsOn(generateDebugKeystore) }
 }
 
+// Surface Kotlin compiler diagnostics as GitHub Actions annotations.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    logging.addStandardErrorListener { message ->
+        val text = message.toString().trim()
+        if (text.startsWith("e:") || text.contains("error:")) {
+            println(
+                "::error::KOTLIN " + text.replace("%", "%25")
+                    .replace("\r", "%0D").replace("\n", "%0A")
+            )
+        }
+    }
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.02")
     implementation(composeBom)
