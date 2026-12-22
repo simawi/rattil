@@ -80,7 +80,7 @@ object Reminders {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.splash_logo)
+            .setSmallIcon(R.drawable.splash_logo_art)
             .setContentTitle(title)
             .setContentText(text)
             .setAutoCancel(true)
