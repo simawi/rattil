@@ -804,7 +804,7 @@ fun AdhkarScreen(vm: AppViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         for (category in row) {
                             Box(
-                                Modifier.weight(1f).height(132.dp)
+                                Modifier.weight(1f).height(140.dp)
                                     .clip(RoundedCornerShape(22.dp))
                                     .background(Brush.linearGradient(category.gradient))
                                     .clickable {
@@ -860,7 +860,7 @@ fun AdhkarScreen(vm: AppViewModel) {
                     Box(
                         Modifier
                             .weight(1f)
-                            .height(138.dp)
+                            .height(146.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .background(cardGradient(chapter.number))
                             .clickable {
@@ -1252,7 +1252,7 @@ fun SettingsScreen(vm: AppViewModel) {
         item { ScreenHeader("الإعدادات", onBack = { vm.back() }) }
         item {
             Card(Modifier.fillMaxWidth().padding(16.dp), shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(18.dp)) {
                     Text("المظهر", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

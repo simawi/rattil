@@ -273,7 +273,7 @@ fun HomeScreen(vm: AppViewModel) {
         item {
             Text(
                 "أقسام سريعة", fontWeight = FontWeight.Bold, fontSize = 17.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
             )
             val shortcuts = listOf(
                 Triple("البحث", Icons.Filled.Search, Screen.Search),
@@ -572,7 +572,7 @@ fun IndexScreen(vm: AppViewModel) {
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.End
         ) {
-            Button(onClick = { showGoto = true }) { Text("الذهاب إلى سورة:آية") }
+            Button(onClick = { showGoto = true }, modifier = Modifier.height(50.dp)) { Text("الذهاب إلى سورة:آية", fontWeight = FontWeight.Bold) }
         }
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("السور") })
@@ -587,14 +587,14 @@ fun IndexScreen(vm: AppViewModel) {
                     val page = data.pageOfSurah(surah.number)
                     Card(
                         modifier = Modifier.fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .padding(horizontal = 16.dp, vertical = 5.dp)
                             .clickable {
                                 vm.navigate(Screen.Mushaf(page, surah.number, 1))
                             },
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(14.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AyahNumberBadge(surah.number)
@@ -638,7 +638,7 @@ fun IndexScreen(vm: AppViewModel) {
                     val surahName = start?.let { data.surah(it.surah)?.nameAr } ?: ""
                     Card(
                         modifier = Modifier.fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .padding(horizontal = 16.dp, vertical = 5.dp)
                             .clickable {
                                 if (start != null) {
                                     vm.navigate(Screen.Mushaf(page, start.surah, start.ayah))
@@ -647,7 +647,7 @@ fun IndexScreen(vm: AppViewModel) {
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(14.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AyahNumberBadge(juz)
@@ -683,7 +683,7 @@ fun IndexScreen(vm: AppViewModel) {
                     val surahName = start?.let { data.surah(it.surah)?.nameAr } ?: ""
                     Card(
                         modifier = Modifier.fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .padding(horizontal = 16.dp, vertical = 5.dp)
                             .clickable {
                                 if (start != null) {
                                     vm.navigate(Screen.Mushaf(page, start.surah, start.ayah))
@@ -692,7 +692,7 @@ fun IndexScreen(vm: AppViewModel) {
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(14.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AyahNumberBadge(hizb)
@@ -909,12 +909,12 @@ fun BookmarksScreen(vm: AppViewModel) {
                 val page = data?.pageOfAyah(b.surah, b.ayah) ?: 1
                 Card(
                     modifier = Modifier.fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .padding(horizontal = 16.dp, vertical = 5.dp)
                         .clickable { vm.navigate(Screen.Mushaf(page, b.surah, b.ayah)) },
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(14.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -1025,7 +1025,7 @@ fun MoreScreen(vm: AppViewModel) {
         item {
             Text(
                 "سنن قرآنية", fontWeight = FontWeight.Bold, fontSize = 17.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
             )
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -1107,12 +1107,12 @@ fun MoreScreen(vm: AppViewModel) {
         )
         items(entries) { entry ->
             Card(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)
                     .clickable { entry.action() },
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(14.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(

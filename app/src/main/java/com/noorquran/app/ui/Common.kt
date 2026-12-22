@@ -48,7 +48,7 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? 
                 Brush.horizontalGradient(listOf(Emerald, EmeraldLight))
             )
             .statusBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 14.dp),
+            .padding(horizontal = 10.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
@@ -100,7 +100,7 @@ fun AyahNumberBadge(number: Int) {
 @Composable
 fun SurahHeaderCard(surah: Surah, basmala: String, fontSizeSp: Float) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Emerald)
     ) {
@@ -140,7 +140,7 @@ fun AyahRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
             .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -149,7 +149,7 @@ fun AyahRow(
         )
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.Top
         ) {
             Column(Modifier.weight(1f)) {
@@ -176,7 +176,7 @@ fun AyahRow(
 @Composable
 fun EmptyState(title: String, body: String) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(32.dp),
+        modifier = Modifier.fillMaxWidth().padding(36.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
