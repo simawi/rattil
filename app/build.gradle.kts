@@ -18,17 +18,22 @@ android {
     }
 
     val keystoreFile = System.getenv("KEYSTORE_FILE")
+    val hasReleaseKeystore = !keystoreFile.isNullOrBlank() && file(keystoreFile).exists()
+    // Fallback debug keystore generated into the build directory (CI has no
+    // ~/.android/debug.keystore). Test signing only — never for Google Play.
+    val fallbackKeystore = layout.buildDirectory.file("generated/debug.keystore").get().asFile
     signingConfigs {
         create("release") {
-            if (!keystoreFile.isNullOrBlank() && file(keystoreFile).exists()) {
+            if (hasReleaseKeystore) {
                 storeFile = file(keystoreFile)
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
             } else {
-                // Fallback: debug signing so the build stays installable for
-                // testing. Such a build must NOT be published to Google Play.
-                initWith(getByName("debug"))
+                storeFile = fallbackKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
             }
         }
     }
@@ -54,6 +59,29 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+}
+
+if (System.getenv("KEYSTORE_FILE").isNullOrBlank() ||
+    !file(System.getenv("KEYSTORE_FILE")).exists()
+) {
+    val fallbackKeystore = layout.buildDirectory.file("generated/debug.keystore").get().asFile
+    val generateDebugKeystore = tasks.register<Exec>("generateDebugKeystore") {
+        outputs.file(fallbackKeystore)
+        onlyIf { !fallbackKeystore.exists() }
+        doFirst { fallbackKeystore.parentFile.mkdirs() }
+        val keytool = File(System.getProperty("java.home"), "bin/keytool").absolutePath
+        commandLine(
+            keytool, "-genkeypair", "-v",
+            "-keystore", fallbackKeystore.absolutePath,
+            "-storepass", "android",
+            "-alias", "androiddebugkey",
+            "-keypass", "android",
+            "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
+            "-dname", "CN=Android Debug,O=Android,C=US"
+        )
+    }
+    tasks.matching { it.name.startsWith("validateSigning") }
+        .configureEach { dependsOn(generateDebugKeystore) }
 }
 
 dependencies {
