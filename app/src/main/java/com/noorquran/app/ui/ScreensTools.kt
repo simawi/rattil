@@ -85,6 +85,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.chrono.HijrahDate
 import java.time.temporal.ChronoField
+import java.time.temporal.ChronoUnit
 
 // ---------------- Memorization ----------------
 
@@ -627,7 +628,7 @@ private fun vibrate(context: Context) {
 fun HijriScreen(vm: AppViewModel) {
     var monthOffset by remember { mutableIntStateOf(0) }
     val today = HijrahDate.from(LocalDate.now())
-    val shown = today.plusMonths(monthOffset.toLong())
+    val shown = today.plus(monthOffset.toLong(), ChronoUnit.MONTHS)
     val year = shown.get(ChronoField.YEAR)
     val month = shown.get(ChronoField.MONTH_OF_YEAR)
     val firstOfMonth = HijrahDate.of(year, month, 1)
