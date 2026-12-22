@@ -1,0 +1,31 @@
+At-Tafsir Al-Muyassar (التفسير الميسر) — arabic_moyassar
+Publisher: King Fahd Complex for Printing the Holy Quran, Madinah
+(مجمع الملك فهد لطباعة المصحف الشريف) — issued by the King Fahd Complex
+for Printing the Holy Quran in Madinah.
+Source: QuranEnc.com — Encyclopedia of the Noble Quran
+(https://quranenc.com/ar/browse/arabic_moyassar)
+Version: 1.0.1 (last update 09/11/2026, as stated by QuranEnc.com)
+Downloaded from: https://quranenc.com/downloads/sqlite/arabic_moyassar.zip
+
+Terms and Policies (as stated by QuranEnc.com):
+"Contents of the translations can be downloaded and re-published, with
+the following terms and conditions:
+- No modification, addition, or deletion of the content.
+- Clearly referring to the publisher and the source (QuranEnc.com).
+- Mentioning the version number when re-publishing the translation.
+- Notifying the source (QuranEnc.com) of any note on the translation.
+- Updating the translation according to the latest version issued from
+  the source (QuranEnc.com).
+- Inappropriate advertisements must not be included when displaying
+  translations of the meanings of the Noble Quran."
+
+الشروط والسياسات (كما وردت في QuranEnc.com):
+"يتاح تنزيل محتوى الترجمات وإعادة نشره، بالشروط والضوابط التالية:
+- عدم التعديل أو الإضافة أو الحذف على المحتوى.
+- الإشارة بوضوح للناشر وللمصدر (QuranEnc.com).
+- ذكر رقم الإصدار عند إعادة نشر الترجمة.
+- إفادة المصدر (QuranEnc.com) بأي ملاحظة على الترجمة.
+- تطوير الترجمات وفق النسخ الجديدة الصادرة من المصدر (QuranEnc.com).
+- عدم تضمين إعلانات لا تليق بترجمات معاني القرآن الكريم عند العرض."
+
+This app republishes the tafsir text unchanged.

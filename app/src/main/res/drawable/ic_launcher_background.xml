@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- رَتِّل — adaptive icon background: solid deep emerald padding behind Moaz's exact RATTIL artwork. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#0A3A2B" />
+</shape>

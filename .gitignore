@@ -1,0 +1,12 @@
+*.keystore
+local.properties
+app/build/
+build/
+.gradle/
+# Binaries are shipped as .b64 text (snapshot push is UTF-8 only);
+# CI decodes them before building. Keep restored binaries out of git.
+app/src/main/assets/content.db
+app/src/main/res/**/*.png
+gradle/wrapper/gradle-wrapper.jar
+icon-512.png
+dist/

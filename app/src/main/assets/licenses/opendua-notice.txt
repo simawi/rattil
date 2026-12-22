@@ -1,0 +1,12 @@
+OpenDua — Hisn al-Muslim adhkar dataset
+Source: https://opendua.org (dataset v0.0.5, catalogue.json)
+SHA-256 of downloaded catalogue.json: 3178b3d06c4248e25454f762b36814480c40c34a76558542e756eeab3c3d15f8
+Counts: 267 entries, 132 chapters (Hisn al-Muslim by Sa'id ibn Ali ibn Wahf al-Qahtani).
+
+Licence (from https://opendua.org/developers, checked 2026-12-22):
+OpenDua's independently authored English, transliteration, editorial metadata and dataset structure are licensed under CC BY 4.0. OpenDua makes no ownership claim over the underlying Quranic, hadith or supplication text. Credit Hisn al-Muslim as the collection and paste the attribution below when reusing OpenDua material.
+
+Required attribution:
+OpenDua dataset v0.0.5 (https://opendua.org), by Ihsan Labs at the Human Development Fund. Based on Hisn al-Muslim by Sa'id ibn Ali ibn Wahf al-Qahtani. OpenDua editorial text, dataset structure and the recitation by Muhammad Jumah are licensed CC BY 4.0. OpenDua makes no ownership claim over the underlying religious texts.
+
+This app bundles the Arabic texts verbatim from the dataset for offline use with the attribution above shown in the app (Settings > Sources and licences, and on the Adhkar screen). No OpenDua audio recordings are bundled.
