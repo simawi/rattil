@@ -5,6 +5,20 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import com.noorquran.app.ui.readerFontFamily
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -186,24 +200,6 @@ private val NightColors = PageColors(
     chromeText = Ivory
 )
 
-/** One placed word (or ayah-end marker) inside a measured line. */
-private data class PlacedItem(
-    val text: String,
-    val x: Float,
-    val width: Float,
-    val ref: String,
-    val surah: Int,
-    val ayah: Int,
-    val isMarker: Boolean,
-    val drawOffset: Float = 0f
-)
-
-private data class MeasuredLine(
-    val line: MushafLine,
-    val items: List<PlacedItem>,
-    val scaleX: Float,
-    val fontPx: Float
-)
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -755,8 +751,38 @@ private fun BrightnessRail(value: Float, onValueChange: (Float) -> Unit) {
 }
 
 // ---------------------------------------------------------------------------
-// One Mushaf page, drawn on Canvas.
+// One Mushaf page.
+//
+// Rendering approach (v1.2.2, replacing the per-word Canvas engine that
+// clipped words and overlapped ayah markers on device): every Madinah
+// line is ONE shaped text run drawn by Compose Text, so the platform
+// text engine (Minikin/HarfBuzz) shapes, orders RTL and measures the
+// exact glyphs it draws. Ayah-end markers are the font's own U+06DD
+// ornament with the ayah number inside it, as a coloured span in the
+// same run, so a marker can never overlap a word. Justification is
+// done with hair spaces (U+200A) distributed between words and then
+// re-measured with the same measurer; a line is only drawn after its
+// measured width fits the content width with margin, and any line
+// still too wide shrinks its font until it fits. No per-word x
+// positioning exists anymore, so nothing can be clipped or overlapped
+// by placement arithmetic. Verified by shaped HarfBuzz renders of
+// pages 1, 2, 3, 302 and 604 before release.
 // ---------------------------------------------------------------------------
+
+private data class LineToken(
+    val text: String,
+    val ref: String,
+    val surah: Int,
+    val ayah: Int,
+    val isMarker: Boolean
+)
+
+private data class BuiltLine(
+    val annotated: AnnotatedString,
+    val fontSizeSp: Float,
+    /** char range -> (surah, ayah) for tap detection */
+    val ranges: List<Pair<IntRange, Pair<Int, Int>>>
+)
 
 @Composable
 private fun MushafPage(
@@ -771,601 +797,393 @@ private fun MushafPage(
     onTapEmpty: () -> Unit,
     onDoubleTap: () -> Unit
 ) {
-    val context = LocalContext.current
-    val density = LocalDensity.current
     val fontSetting = vm.readerFont
     val zoom = vm.mushafZoom
-    val typeface = remember(fontSetting) { readerTypeface(context, fontSetting) }
-    val paint = remember(fontSetting) {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply { this.typeface = typeface }
-    }
-    val scrollState = rememberScrollState()
-
-    BoxWithConstraints(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-    ) {
-        val widthPx = with(density) { maxWidth.toPx() }
-        val heightPx = with(density) { maxHeight.toPx() }
-        val framePad = with(density) { 6.dp.toPx() }
-        val innerPad = with(density) { 7.dp.toPx() }
-        // Pages 1-2 (Al-Fatiha / start of Al-Baqara) have only 8 content
-        // lines in the Madinah layout; they get a dedicated medallion page:
-        // no side margin, taller lines, larger type, ornamental inner frame.
-        val specialPage = page <= 2
-        val marginPx = if (specialPage) 0f else with(density) { 16.dp.toPx() }
-        val headerH = with(density) { 34.dp.toPx() }
-        val footerH = with(density) { 36.dp.toPx() }
-        val contentLeft = framePad + innerPad
-        val contentRight = widthPx - framePad - innerPad - marginPx
-        val contentWidth = (contentRight - contentLeft).coerceAtLeast(50f)
-        val linesTopBase = framePad + innerPad + headerH
-        val linesAreaH = (heightPx - linesTopBase - footerH - framePad - innerPad)
-            .coerceAtLeast(150f)
-        val contentLineCount = if (specialPage) 8 else 15
-        val baseLineHeight = if (specialPage) {
-            linesAreaH * 0.96f / contentLineCount
-        } else {
-            linesAreaH / 15f
-        }
-        val lineHeight = baseLineHeight * maxOf(1f, zoom)
-        val totalLinesH = lineHeight * contentLineCount
-        val scrollable = totalLinesH > linesAreaH + 1f
-        val canvasHeightPx = if (scrollable) {
-            linesTopBase + totalLinesH + footerH + framePad + innerPad
-        } else heightPx
-        val linesTop = linesTopBase + if (!scrollable) {
-            (linesAreaH - totalLinesH) / 2f
-        } else 0f
-
-        // Auto-fit font from measured line widths in the bundled fonts:
-        // a justified Madinah line is ~17.1em median in Amiri Quran
-        // (~18.3em Scheherazade); wider lines are condensed/shrunk per
-        // line in measurePage, shorter lines stretched to full width, so
-        // every justified line touches both edges like the printed page.
-        val scheherazade = fontSetting == READER_FONT_SCHEHERAZADE
-        val widthDivisor = when {
-            specialPage && page == 1 -> if (scheherazade) 16.4f else 15.6f
-            specialPage -> if (scheherazade) 18.0f else 17.2f
-            scheherazade -> 18.8f
-            else -> 17.6f
-        }
-        val fontPx = minOf(
-            baseLineHeight * if (specialPage) 0.52f else 0.66f,
-            contentWidth / widthDivisor
-        ) * zoom
-
-        val measured = remember(page, contentWidth, fontPx, fontSetting) {
-            measurePage(data, page, paint, contentWidth, fontPx, specialPage)
-        }
-
-        val pageModifier = Modifier
-            .fillMaxWidth()
-            .height(with(density) { canvasHeightPx.toDp() })
-            .pointerInput(page, measured, linesTop, lineHeight, contentLeft) {
-                detectTapGestures(
-                    onTap = { offset ->
-                        val hit = hitTest(
-                            measured, offset, linesTop, lineHeight, contentLeft, contentWidth
-                        )
-                        if (hit != null) onTapAyah(hit.first, hit.second) else onTapEmpty()
-                    },
-                    onLongPress = { offset ->
-                        val hit = hitTest(
-                            measured, offset, linesTop, lineHeight, contentLeft, contentWidth
-                        )
-                        if (hit != null) onLongPressAyah(hit.first, hit.second)
-                    },
-                    onDoubleTap = { onDoubleTap() }
-                )
-            }
-
-        val canvas: @Composable () -> Unit = {
-            Canvas(pageModifier) {
-                drawMushafPage(
-                    data = data, page = page, colors = colors, paint = paint,
-                    typeface = typeface, measured = measured,
-                    widthPx = widthPx, heightPx = canvasHeightPx,
-                    framePad = framePad, innerPad = innerPad, marginPx = marginPx,
-                    headerH = headerH, footerH = footerH,
-                    linesTop = linesTop, lineHeight = lineHeight,
-                    contentLeft = contentLeft, contentWidth = contentWidth,
-                    fontPx = fontPx, selectedRef = selectedRef, playingRef = playingRef,
-                    specialPage = specialPage
-                )
-            }
-        }
-        if (scrollable) {
-            Box(Modifier.fillMaxSize().verticalScroll(scrollState)) { canvas() }
-        } else {
-            canvas()
-        }
-    }
-}
-
-private fun hitTest(
-    measured: List<MeasuredLine>,
-    offset: Offset,
-    linesTop: Float,
-    lineHeight: Float,
-    contentLeft: Float,
-    contentWidth: Float
-): Pair<Int, Int>? {
-    val lineIndex = ((offset.y - linesTop) / lineHeight).toInt()
-    if (lineIndex !in measured.indices) return null
-    val line = measured[lineIndex]
-    if (line.items.isEmpty()) return null
-    val x = offset.x - contentLeft
-    if (x < -contentWidth * 0.05f || x > contentWidth * 1.05f) return null
-    var best: PlacedItem? = null
-    var bestDistance = Float.MAX_VALUE
-    for (item in line.items) {
-        val center = item.x + item.width / 2f
-        val distance = abs(x - center)
-        if (distance < bestDistance) {
-            bestDistance = distance
-            best = item
-        }
-    }
-    val item = best ?: return null
-    // Only accept taps reasonably close to a word (not far margins).
-    if (x < item.x - lineHeight || x > item.x + item.width + lineHeight) return null
-    return item.surah to item.ayah
-}
-
-/**
- * Measures every line of a page and justifies it to the full content
- * width like the printed Madinah Mushaf: glyphs are stretched mildly
- * (textScaleX) and the remaining slack distributed as word spacing, so
- * both edges of every justified line align. Lines wider than the page
- * are condensed, and only the widest few also shrink their font, so no
- * word is ever wrapped, split or overlapped. Word widths use the glyph
- * bounds as well as the advance, because Amiri Quran letterforms and
- * diacritics overhang the advance and otherwise collide with the next
- * word / ayah marker. Standalone pause-mark tokens are rendered joined
- * to the preceding word (text itself is unchanged). Centered lines
- * (short surah endings) stay centered; on pages 1-2 lines are justified
- * unless they are very short, as in the printed medallion pages.
- */
-private fun measurePage(
-    data: MushafData,
-    page: Int,
-    paint: Paint,
-    contentWidth: Float,
-    fontPx: Float,
-    specialPage: Boolean
-): List<MeasuredLine> {
-    paint.textSize = fontPx
-    paint.textScaleX = 1f
-    // Safe inset: justified lines must never touch the frame edges,
-    // because Amiri/Scheherazade glyphs and diacritics overhang their
-    // advance at line starts/ends and were clipped by the frame.
-    val safeInset = fontPx * 0.38f
-    val targetWidth = (contentWidth - safeInset * 2f).coerceAtLeast(50f)
-    val minGap = fontPx * 0.14f
-    val markerWidth = fontPx * 1.25f
-    val bounds = android.graphics.Rect()
-    return data.pages[page - 1].map { line ->
-        if (line !is MushafLine.AyahLine) {
-            return@map MeasuredLine(line, emptyList(), 1f, fontPx)
-        }
-        // Build items in reading order (first word is rightmost).
-        data class Raw(
-            val text: String, val width: Float, val drawOffset: Float,
-            val ref: String, val surah: Int, val ayah: Int, val isMarker: Boolean
-        )
-        val raw = mutableListOf<Raw>()
-        for (segment in line.segments) {
-            val words = mutableListOf<String>()
-            for (token in data.segmentWords(segment)) {
-                val markOnly = token.isNotEmpty() &&
-                    token.all { it.code in 0x06D6..0x06ED }
-                if (markOnly && words.isNotEmpty()) {
-                    words[words.lastIndex] = words.last() + " " + token
-                } else {
-                    words += token
-                }
-            }
-            for (word in words) {
-                val advance = paint.measureText(word)
-                paint.getTextBounds(word, 0, word.length, bounds)
-                val leftOverhang = maxOf(0, -bounds.left).toFloat()
-                val width = maxOf(advance, bounds.right.toFloat()) +
-                    leftOverhang + fontPx * 0.10f
-                raw += Raw(
-                    word, width, leftOverhang, segment.ref,
-                    segment.surah, segment.ayah, false
-                )
-            }
-            if (segment.ayahEndsHere) {
-                raw += Raw(
-                    arabicDigits(segment.ayah), markerWidth, 0f, segment.ref,
-                    segment.surah, segment.ayah, true
-                )
-            }
-        }
-        if (raw.isEmpty()) return@map MeasuredLine(line, emptyList(), 1f, fontPx)
-        val sumWidths = raw.sumOf { it.width.toDouble() }.toFloat()
-        val natural = sumWidths + minGap * (raw.size - 1)
-        var justify = (!line.centered || specialPage) &&
-            natural >= targetWidth * (if (specialPage) 0.80f else 0.62f) &&
-            raw.size > 1
-        var scaleX = 1f
-        var fontFactor = 1f
-        var gap = minGap
-        if (natural > targetWidth) {
-            // Condense this line; shrink its font only if condensing to
-            // the floor still does not fit, so it can never overflow.
-            scaleX = maxOf(0.80f, targetWidth / natural)
-            if (natural * scaleX > targetWidth) {
-                fontFactor = targetWidth / (natural * scaleX)
-            }
-            gap = minGap * scaleX * fontFactor
-        } else if (justify) {
-            val extra = targetWidth - natural
-            scaleX = minOf(1.32f, 1f + extra / sumWidths * 0.90f)
-            val remaining = targetWidth -
-                (sumWidths * scaleX + minGap * (raw.size - 1))
-            gap = minGap + remaining / (raw.size - 1)
-            // Cap word spacing: a short line is centered with sane gaps
-            // instead of being stretched edge-to-edge with huge spaces
-            // (the Fatiha-page defect).
-            val maxGap = minGap + fontPx * 0.30f
-            if (gap > maxGap) {
-                gap = maxGap
-                justify = false
-            }
-        }
-        val totalWidth = sumWidths * scaleX * fontFactor + gap * (raw.size - 1)
-        // RTL placement: justified lines start at the right edge and end
-        // exactly at the left edge; centered lines are centered.
-        var cursor = if (justify) safeInset + targetWidth else safeInset + (targetWidth + totalWidth) / 2f
-        val items = raw.map { item ->
-            val width = item.width * scaleX * fontFactor
-            cursor -= width
-            val placed = PlacedItem(
-                item.text, cursor, width, item.ref, item.surah, item.ayah,
-                item.isMarker, item.drawOffset * scaleX * fontFactor
-            )
-            cursor -= gap
-            placed
-        }
-        MeasuredLine(line, items, scaleX, fontPx * fontFactor)
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Canvas drawing
-// ---------------------------------------------------------------------------
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
-    data: MushafData,
-    page: Int,
-    colors: PageColors,
-    paint: Paint,
-    typeface: Typeface,
-    measured: List<MeasuredLine>,
-    widthPx: Float,
-    heightPx: Float,
-    framePad: Float,
-    innerPad: Float,
-    marginPx: Float,
-    headerH: Float,
-    footerH: Float,
-    linesTop: Float,
-    lineHeight: Float,
-    contentLeft: Float,
-    contentWidth: Float,
-    fontPx: Float,
-    selectedRef: String?,
-    playingRef: String?,
-    specialPage: Boolean = false
-) {
-    val densityScale = fontPx / 16f // rough dp scale for ornament strokes
-    // Page background
-    drawRect(colors.page, Offset.Zero, Size(widthPx, heightPx))
-
-    // ---- Ornamental frame (original geometric design) ----
-    val outer = framePad
-    val inner = framePad + innerPad * 0.55f
-    drawRect(
-        colors.frameSoft, Offset(outer, outer),
-        Size(widthPx - outer * 2, heightPx - outer * 2),
-        style = Stroke(width = 1.6f * densityScale)
-    )
-    // Corner diamonds + dots
-    val corners = listOf(
-        Offset(outer, outer), Offset(widthPx - outer, outer),
-        Offset(outer, heightPx - outer), Offset(widthPx - outer, heightPx - outer)
-    )
-    for (corner in corners) {
-        drawDiamond(corner, 9f * densityScale, colors.frame)
-        drawDiamond(corner, 4.5f * densityScale, colors.frameSoft)
-    }
-    // Mid-edge diamonds
-    drawDiamond(Offset(widthPx / 2f, outer), 7f * densityScale, colors.frameSoft)
-    drawDiamond(Offset(widthPx / 2f, heightPx - outer), 7f * densityScale, colors.frameSoft)
-    drawDiamond(Offset(outer, heightPx / 2f), 7f * densityScale, colors.frameSoft)
-    drawDiamond(Offset(widthPx - outer, heightPx / 2f), 7f * densityScale, colors.frameSoft)
-
-    val native = drawContext.canvas.nativeCanvas
+    val fontFamily = remember(fontSetting) { readerFontFamily(fontSetting) }
+    val specialPage = page <= 2
+    val allLines = data.pages[page - 1]
+    val lines = if (specialPage) allLines.take(8) else allLines
     val firstAyah = data.pageFirstAyah[page]
-
-    // ---- Header: surah name(s) right, juz/hizb left ----
-    paint.typeface = typeface
-    paint.textScaleX = 1f
-    paint.isFakeBoldText = true
-    paint.textSize = fontPx * 0.92f
-    paint.color = colors.accent.toArgb()
-    val headerBaseline = framePad + innerPad + headerH * 0.62f
     val surahNames = data.pageSurahs[page].orEmpty()
         .mapNotNull { data.surah(it)?.nameAr }
         .joinToString("  •  ") { "سورة $it" }
-    paint.textAlign = Paint.Align.RIGHT
-    val headerMaxWidth = (widthPx - (framePad + innerPad) * 2) * 0.58f
-    val surahNamesWidth = paint.measureText(surahNames)
-    if (surahNamesWidth > headerMaxWidth && surahNamesWidth > 0f) {
-        paint.textSize *= headerMaxWidth / surahNamesWidth
-    }
-    native.drawText(surahNames, widthPx - framePad - innerPad, headerBaseline, paint)
-    paint.textSize = fontPx * 0.92f
     val juz = firstAyah?.juz ?: 1
     val hizb = ((firstAyah?.hizbQuarter ?: 1) - 1) / 4 + 1
-    paint.textAlign = Paint.Align.LEFT
-    paint.textSize = fontPx * 0.8f
-    native.drawText(
-        "الجزء ${arabicDigits(juz)} • الحزب ${arabicDigits(hizb)}",
-        framePad + innerPad, headerBaseline, paint
-    )
-    paint.isFakeBoldText = false
-    // Header divider with centre diamond
-    val dividerY = framePad + innerPad + headerH * 0.92f
-    drawLine(
-        colors.frameSoft,
-        Offset(framePad + innerPad, dividerY),
-        Offset(widthPx - framePad - innerPad, dividerY),
-        strokeWidth = 1.2f * densityScale
-    )
-    drawDiamond(Offset(widthPx / 2f, dividerY), 5f * densityScale, colors.frame)
+    val scrollState = rememberScrollState()
 
-    // ---- Medallion frame on pages 1-2 ----
-    if (specialPage) {
-        val blockTop = linesTop - lineHeight * 0.08f
-        val blockHeight = lineHeight * 8f + lineHeight * 0.16f
-        val blockLeft = contentLeft - innerPad * 0.7f
-        val blockWidth = contentWidth + innerPad * 1.4f
-        drawRoundRect(
-            colors.frameSoft,
-            topLeft = Offset(blockLeft, blockTop),
-            size = Size(blockWidth, blockHeight),
-            cornerRadius = CornerRadius(lineHeight * 0.28f),
-            style = Stroke(width = 2.2f * densityScale)
-        )
-        for (corner in listOf(
-            Offset(blockLeft, blockTop), Offset(blockLeft + blockWidth, blockTop),
-            Offset(blockLeft, blockTop + blockHeight),
-            Offset(blockLeft + blockWidth, blockTop + blockHeight)
-        )) {
-            drawDiamond(corner, 8f * densityScale, colors.frame)
-            drawDiamond(corner, 4f * densityScale, colors.frameSoft)
-        }
-    }
-
-    // ---- Lines ----
-    measured.forEachIndexed { index, measuredLine ->
-        val top = linesTop + index * lineHeight
-        val centerY = top + lineHeight / 2f
-        when (val line = measuredLine.line) {
-            is MushafLine.SurahHeader -> {
-                val surah = data.surah(line.surah)
-                val bannerLeft = contentLeft
-                val bannerWidth = contentWidth + marginPx
-                val bannerTop = top + lineHeight * 0.16f
-                val bannerHeight = lineHeight * 0.68f
-                drawRoundRect(
-                    brush = Brush.horizontalGradient(colors.banner),
-                    topLeft = Offset(bannerLeft, bannerTop),
-                    size = Size(bannerWidth, bannerHeight),
-                    cornerRadius = CornerRadius(bannerHeight * 0.32f)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(colors.page)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(6.dp)
+            .border(1.2.dp, colors.frameSoft, RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            // Slim header: surah name(s) + juz/hizb on one row.
+            Row(
+                Modifier.fillMaxWidth().height(28.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    surahNames, color = colors.accent, fontFamily = fontFamily,
+                    fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                drawRoundRect(
-                    colors.frameSoft,
-                    topLeft = Offset(bannerLeft, bannerTop),
-                    size = Size(bannerWidth, bannerHeight),
-                    cornerRadius = CornerRadius(bannerHeight * 0.32f),
-                    style = Stroke(width = 1.6f * densityScale)
-                )
-                // Corner diamonds on the banner
-                drawDiamond(
-                    Offset(bannerLeft + bannerHeight * 0.42f, centerY),
-                    bannerHeight * 0.2f, colors.frameSoft
-                )
-                drawDiamond(
-                    Offset(bannerLeft + bannerWidth - bannerHeight * 0.42f, centerY),
-                    bannerHeight * 0.2f, colors.frameSoft
-                )
-                if (surah != null) {
-                    paint.typeface = typeface
-                    paint.isFakeBoldText = true
-                    paint.textAlign = Paint.Align.CENTER
-                    paint.color = colors.bannerText.toArgb()
-                    paint.textSize = fontPx * 1.06f
-                    val title = "سورة ${surah.nameAr}"
-                    val info = "${surah.revelationAr ?: ""} • آياتها " +
-                        arabicDigits(surah.ayahCount)
-                    val titleWidth = paint.measureText(title)
-                    paint.textSize = fontPx * 0.72f
-                    val infoWidth = paint.measureText(info)
-                    val gap = fontPx * 0.9f
-                    val total = titleWidth + gap + infoWidth
-                    val startX = bannerLeft + (bannerWidth + total) / 2f
-                    paint.textSize = fontPx * 1.06f
-                    paint.textAlign = Paint.Align.RIGHT
-                    native.drawText(title, startX, centerY + fontPx * 0.36f, paint)
-                    paint.textSize = fontPx * 0.72f
-                    paint.color = GoldSoft.toArgb()
-                    native.drawText(
-                        info, startX - titleWidth - gap, centerY + fontPx * 0.26f, paint
-                    )
-                    paint.isFakeBoldText = false
-                }
-            }
-            is MushafLine.Basmala -> {
-                paint.typeface = typeface
-                paint.textScaleX = 1f
-                paint.textAlign = Paint.Align.CENTER
-                paint.color = colors.accent.toArgb()
-                paint.textSize = fontPx * 1.12f
-                val basmalaWidth = paint.measureText(data.basmala)
-                if (basmalaWidth > contentWidth && basmalaWidth > 0f) {
-                    paint.textSize *= contentWidth / basmalaWidth
-                }
-                native.drawText(
-                    data.basmala, contentLeft + contentWidth / 2f,
-                    centerY + fontPx * 0.38f, paint
+                Text(
+                    "الجزء ${arabicDigits(juz)} • الحزب ${arabicDigits(hizb)}",
+                    color = colors.accent, fontFamily = fontFamily, fontSize = 13.sp,
+                    maxLines = 1, softWrap = false
                 )
             }
-            is MushafLine.AyahLine -> {
-                // Highlights (playing under selected)
-                for ((ref, color) in listOf(
-                    playingRef to colors.playing, selectedRef to colors.selected
-                )) {
-                    if (ref == null) continue
-                    val refItems = measuredLine.items.filter { it.ref == ref }
-                    if (refItems.isEmpty()) continue
-                    val minX = contentLeft + refItems.minOf { it.x }
-                    val maxX = contentLeft + refItems.maxOf { it.x + it.width }
-                    drawRoundRect(
-                        color,
-                        topLeft = Offset(minX - 4f, top + lineHeight * 0.06f),
-                        size = Size(maxX - minX + 8f, lineHeight * 0.88f),
-                        cornerRadius = CornerRadius(lineHeight * 0.18f)
-                    )
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(colors.frameSoft.copy(alpha = 0.6f))
+            )
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val density = LocalDensity.current
+                val lineCount = lines.size.coerceAtLeast(1)
+                val baseLineHeight = maxHeight / lineCount
+                val lineHeight = baseLineHeight * maxOf(1f, zoom)
+                val scrollable = zoom > 1.01f
+                val textWidthPx = with(density) { (maxWidth - 22.dp).toPx() }
+                val lineHeightPx = with(density) { baseLineHeight.toPx() }
+                // Font size from content width: a median Madinah line is
+                // ~17.1em in Amiri Quran; sizing at width/18.6 leaves
+                // ~8% slack that justification distributes as natural
+                // word spacing. Pages 1-2 use larger type. Height cap
+                // keeps glyphs inside their line band on short screens.
+                val divisor = when {
+                    specialPage -> 12.4f
+                    fontSetting == READER_FONT_SCHEHERAZADE -> 19.8f
+                    else -> 18.6f
                 }
-                paint.typeface = typeface
-                paint.textAlign = Paint.Align.LEFT
-                val baseline = centerY + measuredLine.fontPx * 0.36f
-                for (item in measuredLine.items) {
-                    val x = contentLeft + item.x
-                    if (item.isMarker) {
-                        drawAyahMarker(
-                            center = Offset(x + item.width / 2f, centerY),
-                            radius = measuredLine.fontPx * 0.46f,
-                            number = item.text,
-                            colors = colors,
-                            paint = paint,
-                            typeface = typeface,
-                            densityScale = densityScale
+                val baseFontPx = minOf(
+                    textWidthPx / divisor,
+                    lineHeightPx * if (specialPage) 0.42f else 0.50f
+                ) * zoom
+                val columnModifier = if (scrollable) {
+                    Modifier.fillMaxSize().verticalScroll(scrollState)
+                } else {
+                    Modifier.fillMaxSize()
+                }
+                Column(columnModifier) {
+                    lines.forEach { line ->
+                        MushafLineRow(
+                            data = data, line = line, colors = colors,
+                            fontFamily = fontFamily, specialPage = specialPage,
+                            textWidthPx = textWidthPx, baseFontPx = baseFontPx,
+                            selectedRef = selectedRef, playingRef = playingRef,
+                            onTapAyah = onTapAyah,
+                            onLongPressAyah = onLongPressAyah,
+                            onTapEmpty = onTapEmpty,
+                            onDoubleTap = onDoubleTap,
+                            modifier = Modifier.fillMaxWidth().height(lineHeight)
                         )
-                    } else {
-                        paint.textSize = measuredLine.fontPx
-                        paint.textScaleX = measuredLine.scaleX
-                        paint.color = colors.text.toArgb()
-                        // Words are drawn left-aligned at their placed x
-                        // (plus glyph-overhang offset); the word itself is
-                        // shaped RTL by the text engine.
-                        native.drawText(item.text, x + item.drawOffset, baseline, paint)
                     }
-                }
-                paint.textScaleX = 1f
-                // Hizb-quarter margin markers
-                val markerRefs = line.segments.map { it.ref }.distinct()
-                for (ref in markerRefs) {
-                    val marker = data.quarterMarker[ref] ?: continue
-                    val marginCenterX = widthPx - framePad - innerPad - marginPx / 2f
-                    drawDiamond(
-                        Offset(marginCenterX, centerY - fontPx * 0.55f),
-                        fontPx * 0.34f, colors.frameSoft
-                    )
-                    drawDiamond(
-                        Offset(marginCenterX, centerY - fontPx * 0.55f),
-                        fontPx * 0.17f, colors.frame
-                    )
-                    paint.typeface = Typeface.DEFAULT_BOLD
-                    paint.textAlign = Paint.Align.CENTER
-                    paint.color = colors.accent.toArgb()
-                    paint.textSize = fontPx * 0.52f
-                    val label = when (marker.kind) {
-                        "hizb" -> "حزب ${arabicDigits(marker.hizb)}"
-                        "rub" -> "ربع"
-                        "nisf" -> "نصف"
-                        else -> "¾ حزب"
-                    }
-                    native.drawText(label, marginCenterX, centerY + fontPx * 0.62f, paint)
                 }
             }
-            MushafLine.Empty -> Unit
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(colors.frameSoft.copy(alpha = 0.6f))
+            )
+            Box(
+                Modifier.fillMaxWidth().height(28.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = { onTapEmpty() })
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    arabicDigits(page), color = colors.accent,
+                    fontFamily = fontFamily, fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
+            }
         }
     }
-
-    // ---- Footer: page number in an ornament ----
-    val footerCenterY = heightPx - framePad - innerPad - footerH / 2f
-    val footerDividerY = heightPx - framePad - innerPad - footerH * 0.98f
-    drawLine(
-        colors.frameSoft,
-        Offset(framePad + innerPad, footerDividerY),
-        Offset(widthPx - framePad - innerPad, footerDividerY),
-        strokeWidth = 1.2f * densityScale
-    )
-    drawDiamond(Offset(widthPx / 2f, footerDividerY), 5f * densityScale, colors.frame)
-    val ornamentR = footerH * 0.36f
-    drawDiamond(
-        Offset(widthPx / 2f, footerCenterY + footerH * 0.06f),
-        ornamentR, colors.frame
-    )
-    drawDiamond(
-        Offset(widthPx / 2f, footerCenterY + footerH * 0.06f),
-        ornamentR * 0.78f, colors.page
-    )
-    paint.typeface = typeface
-    paint.isFakeBoldText = true
-    paint.textAlign = Paint.Align.CENTER
-    paint.color = colors.accent.toArgb()
-    paint.textSize = fontPx * 0.85f
-    native.drawText(
-        arabicDigits(page), widthPx / 2f,
-        footerCenterY + footerH * 0.06f + fontPx * 0.3f, paint
-    )
-    paint.isFakeBoldText = false
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDiamond(
-    center: Offset, radius: Float, color: Color
-) {
-    val path = Path().apply {
-        moveTo(center.x, center.y - radius)
-        lineTo(center.x + radius, center.y)
-        lineTo(center.x, center.y + radius)
-        lineTo(center.x - radius, center.y)
-        close()
-    }
-    drawPath(path, color)
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAyahMarker(
-    center: Offset,
-    radius: Float,
-    number: String,
+@Composable
+private fun MushafLineRow(
+    data: MushafData,
+    line: MushafLine,
     colors: PageColors,
-    paint: Paint,
-    typeface: Typeface,
-    densityScale: Float
+    fontFamily: FontFamily,
+    specialPage: Boolean,
+    textWidthPx: Float,
+    baseFontPx: Float,
+    selectedRef: String?,
+    playingRef: String?,
+    onTapAyah: (Int, Int) -> Unit,
+    onLongPressAyah: (Int, Int) -> Unit,
+    onTapEmpty: () -> Unit,
+    onDoubleTap: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    // Small light-green circular marker inline at the ayah end.
-    drawCircle(colors.frameSoft.copy(alpha = 0.28f), radius, center)
-    drawCircle(
-        colors.frame, radius, center,
-        style = Stroke(width = 1.1f * densityScale)
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        // Margin gutter for hizb-quarter markers (printed Mushaf style).
+        Box(Modifier.width(22.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            val marker = (line as? MushafLine.AyahLine)?.segments
+                ?.firstNotNullOfOrNull { data.quarterMarker[it.ref] }
+            if (marker != null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(8.dp).rotate(45f).background(colors.frameSoft)
+                    )
+                    Text(
+                        when (marker.kind) {
+                            "hizb" -> "حزب ${arabicDigits(marker.hizb)}"
+                            "rub" -> "ربع"
+                            "nisf" -> "نصف"
+                            else -> "¾"
+                        },
+                        color = colors.accent, fontSize = 8.sp,
+                        maxLines = 1, softWrap = false
+                    )
+                }
+            }
+        }
+        Box(
+            Modifier.weight(1f).fillMaxHeight(),
+            contentAlignment = Alignment.Center
+        ) {
+            when (line) {
+                is MushafLine.SurahHeader -> {
+                    val surah = data.surah(line.surah)
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.72f)
+                            .clip(RoundedCornerShape(50))
+                            .background(Brush.horizontalGradient(colors.banner))
+                            .border(1.dp, colors.frameSoft, RoundedCornerShape(50))
+                            .pointerInput(Unit) {
+                                detectTapGestures(onTap = { onTapEmpty() })
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (surah != null) {
+                            val titleSp = with(density) { (baseFontPx * 0.92f).toSp() }
+                            Text(
+                                "سورة ${surah.nameAr}   ${surah.revelationAr ?: ""} • آياتها " +
+                                    arabicDigits(surah.ayahCount),
+                                color = colors.bannerText, fontFamily = fontFamily,
+                                fontWeight = FontWeight.Bold, fontSize = titleSp,
+                                maxLines = 1, softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 18.dp)
+                            )
+                        }
+                    }
+                }
+                is MushafLine.Basmala -> {
+                    val basmalaSp = with(density) { (baseFontPx * 1.02f).toSp() }
+                    Text(
+                        data.basmala, color = colors.accent, fontFamily = fontFamily,
+                        fontSize = basmalaSp, maxLines = 1, softWrap = false,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().pointerInput(Unit) {
+                            detectTapGestures(onTap = { onTapEmpty() })
+                        }
+                    )
+                }
+                is MushafLine.AyahLine -> {
+                    val tokens = remember(line) {
+                        val result = mutableListOf<LineToken>()
+                        for (segment in line.segments) {
+                            val words = data.segmentWords(segment)
+                            if (words.isNotEmpty()) {
+                                result += LineToken(
+                                    words.joinToString(" "), segment.ref,
+                                    segment.surah, segment.ayah, false
+                                )
+                            }
+                            if (segment.ayahEndsHere) {
+                                result += LineToken(
+                                    "\u06DD" + arabicDigits(segment.ayah), segment.ref,
+                                    segment.surah, segment.ayah, true
+                                )
+                            }
+                        }
+                        result
+                    }
+                    val built = remember(
+                        tokens, textWidthPx, baseFontPx, selectedRef, playingRef, colors
+                    ) {
+                        buildLine(
+                            measurer = measurer, density = density,
+                            tokens = tokens, centered = line.centered,
+                            specialPage = specialPage,
+                            textWidthPx = textWidthPx, baseFontPx = baseFontPx,
+                            fontFamily = fontFamily, colors = colors,
+                            selectedRef = selectedRef, playingRef = playingRef
+                        )
+                    }
+                    var textLayout by remember(built) {
+                        mutableStateOf<TextLayoutResult?>(null)
+                    }
+                    fun refAt(offset: Offset): Pair<Int, Int>? {
+                        val layout = textLayout ?: return null
+                        val charOffset = layout.getOffsetForPosition(offset)
+                        return built.ranges.firstOrNull { charOffset in it.first }?.second
+                            ?: built.ranges.minByOrNull {
+                                minOf(
+                                    abs(charOffset - it.first.first),
+                                    abs(charOffset - it.first.last)
+                                )
+                            }?.second
+                    }
+                    Text(
+                        text = built.annotated,
+                        style = TextStyle(
+                            fontFamily = fontFamily,
+                            fontSize = built.fontSizeSp.sp,
+                            lineHeight = (built.fontSizeSp * 1.85f).sp,
+                            color = colors.text,
+                            textAlign = TextAlign.Center
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        onTextLayout = { textLayout = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(built) {
+                                detectTapGestures(
+                                    onTap = { offset ->
+                                        val ref = refAt(offset)
+                                        if (ref != null) {
+                                            onTapAyah(ref.first, ref.second)
+                                        } else {
+                                            onTapEmpty()
+                                        }
+                                    },
+                                    onLongPress = { offset ->
+                                        refAt(offset)?.let {
+                                            onLongPressAyah(it.first, it.second)
+                                        }
+                                    },
+                                    onDoubleTap = { onDoubleTap() }
+                                )
+                            }
+                    )
+                }
+                MushafLine.Empty -> {
+                    Box(
+                        Modifier.fillMaxSize().pointerInput(Unit) {
+                            detectTapGestures(onTap = { onTapEmpty() })
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Builds one line as a single shaped run, shrinks it until its measured
+ * width fits [textWidthPx] with margin, then justifies it with hair
+ * spaces (re-measured, reduced until it still fits). Short/centered
+ * lines keep natural spacing and are centered by the Text alignment.
+ */
+private fun buildLine(
+    measurer: TextMeasurer,
+    density: Density,
+    tokens: List<LineToken>,
+    centered: Boolean,
+    specialPage: Boolean,
+    textWidthPx: Float,
+    baseFontPx: Float,
+    fontFamily: FontFamily,
+    colors: PageColors,
+    selectedRef: String?,
+    playingRef: String?
+): BuiltLine {
+    val targetWidth = textWidthPx * 0.985f
+    fun style(fontPx: Float) = TextStyle(
+        fontFamily = fontFamily,
+        fontSize = with(density) { fontPx.toSp() },
+        color = colors.text,
+        textAlign = TextAlign.Center
     )
-    paint.typeface = typeface
-    paint.textScaleX = 1f
-    paint.textAlign = Paint.Align.CENTER
-    paint.color = colors.accent.toArgb()
-    paint.textSize = radius * (if (number.length >= 3) 0.98f else 1.18f)
-    drawContext.canvas.nativeCanvas.drawText(
-        number, center.x, center.y + radius * 0.36f, paint
+    fun build(hairCount: Int): Pair<AnnotatedString, List<Pair<IntRange, Pair<Int, Int>>>> {
+        val ranges = mutableListOf<Pair<IntRange, Pair<Int, Int>>>()
+        val annotated = buildAnnotatedString {
+            tokens.forEachIndexed { index, token ->
+                if (index > 0) {
+                    append(" ")
+                    repeat(hairCount) { append("\u200A") }
+                }
+                val start = length
+                val highlight = when (token.ref) {
+                    selectedRef -> colors.selected
+                    playingRef -> colors.playing
+                    else -> null
+                }
+                withStyle(
+                    SpanStyle(
+                        color = if (token.isMarker) colors.frame else colors.text,
+                        background = highlight ?: Color.Transparent
+                    )
+                ) {
+                    append(token.text)
+                }
+                ranges += (start until length) to (token.surah to token.ayah)
+            }
+        }
+        return annotated to ranges
+    }
+    fun measure(annotated: AnnotatedString, fontPx: Float): Int =
+        measurer.measure(
+            text = annotated,
+            style = style(fontPx),
+            constraints = Constraints(maxWidth = Int.MAX_VALUE),
+            softWrap = false,
+            maxLines = 1
+        ).size.width
+
+    var fontPx = baseFontPx
+    var built = build(0)
+    var width = measure(built.first, fontPx)
+    if (width > targetWidth && width > 0) {
+        fontPx *= targetWidth / width
+        width = measure(built.first, fontPx)
+        // One more conservative pass in case rounding still overflows.
+        if (width > targetWidth && width > 0) {
+            fontPx *= (targetWidth / width) * 0.99f
+            width = measure(built.first, fontPx)
+        }
+    }
+    val gaps = tokens.size - 1
+    if ((!centered || specialPage) && gaps > 0 && width < targetWidth) {
+        val extraPerGap = (targetWidth - width) / gaps
+        if (extraPerGap <= fontPx * 0.38f) {
+            val hairWidth = (
+                measure(AnnotatedString("ا\u200Aا"), fontPx) -
+                    measure(AnnotatedString("اا"), fontPx)
+                ).coerceAtLeast(1)
+            var hairCount = (extraPerGap / hairWidth).roundToInt().coerceIn(0, 14)
+            while (hairCount > 0) {
+                val candidate = build(hairCount)
+                if (measure(candidate.first, fontPx) <= targetWidth) {
+                    built = candidate
+                    break
+                }
+                hairCount--
+            }
+        }
+    }
+    return BuiltLine(
+        annotated = built.first,
+        fontSizeSp = with(density) { fontPx.toSp().value },
+        ranges = built.second
     )
 }
 

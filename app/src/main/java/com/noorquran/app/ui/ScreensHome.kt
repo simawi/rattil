@@ -138,27 +138,24 @@ fun HomeScreen(vm: AppViewModel) {
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Emerald, EmeraldLight)))
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .padding(horizontal = 16.dp, vertical = 2.dp)
             ) {
                 Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                "رَتِّل", color = GoldSoft, fontFamily = AmiriQuranFamily,
-                                fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 28.sp
-                            )
-                            Text(
-                                "RATTIL", color = GoldSoft.copy(alpha = 0.85f),
-                                fontWeight = FontWeight.Bold, fontSize = 12.sp
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(hijriTodayText(), color = Ivory, fontSize = 15.sp)
-                            Text(
-                                "المصحف المدني • ٦٠٤ صفحات",
-                                color = Ivory.copy(alpha = 0.85f), fontSize = 12.sp
-                            )
-                        }
+                    Row(
+                        Modifier.height(40.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "رَتِّل", color = GoldSoft, fontFamily = AmiriQuranFamily,
+                            fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 22.sp
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "RATTIL", color = GoldSoft.copy(alpha = 0.85f),
+                            fontWeight = FontWeight.Bold, fontSize = 11.sp
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(hijriTodayText(), color = Ivory, fontSize = 13.sp)
                     }
                 }
             }
@@ -226,13 +223,13 @@ fun HomeScreen(vm: AppViewModel) {
                 OutlinedButton(
                     onClick = {
                         if (player.hasItem) vm.navigate(Screen.Player)
-                        else vm.selectTab(Screen.Audio)
+                        else vm.navigate(Screen.Audio)
                     },
                     modifier = Modifier.weight(1f).height(54.dp)
                 ) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (player.hasItem) "متابعة الاستماع" else "الاستماع")
+                    Text(if (player.hasItem) "متابعة الاستماع" else "التلاوة والاستماع")
                 }
             }
             if (lastSurah != null) {
@@ -1238,7 +1235,7 @@ fun MoreScreen(vm: AppViewModel) {
             MoreRow(
                 "التلاوة والاستماع", Icons.Filled.Headphones,
                 subtitle = "قرّاء للبث والتنزيل والاستماع دون إنترنت"
-            ) { vm.selectTab(Screen.Audio) }
+            ) { vm.navigate(Screen.Audio) }
         }
 
         item { MoreSectionHeader("مواقيت الصلاة") }
@@ -1344,7 +1341,7 @@ fun MoreScreen(vm: AppViewModel) {
             ) { vm.navigate(Screen.Licenses) }
         }
         item {
-            MoreRow("عن رَتِّل", Icons.Filled.Share, subtitle = "الإصدار ١٫٢٫٠") {
+            MoreRow("عن رَتِّل", Icons.Filled.Share, subtitle = "الإصدار ١٫٢٫٢") {
                 showAbout = true
             }
         }
@@ -1357,7 +1354,7 @@ fun MoreScreen(vm: AppViewModel) {
             title = { Text("رَتِّل — RATTIL", fontFamily = AmiriQuranFamily) },
             text = {
                 Text(
-                    "الإصدار ١٫٢٫٠\n\n" +
+                    "الإصدار ١٫٢٫٢\n\n" +
                         "مصحف مدني كامل (٦٠٤ صفحات) بالرسم العثماني، وتفسير ميسّر، " +
                         "وورد يومي وختمة، وحفظ وأذكار، ومواقيت صلاة وقبلة — " +
                         "كلها تعمل دون إنترنت. الإنترنت يُستخدم فقط عند طلبك " +

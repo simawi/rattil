@@ -48,11 +48,11 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? 
                 Brush.horizontalGradient(listOf(Emerald, EmeraldLight))
             )
             .statusBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = Ivory)
             }
         } else {
@@ -61,10 +61,10 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? 
         Column {
             Text(
                 title, color = Ivory, fontFamily = AmiriQuranFamily,
-                fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp
+                fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 20.sp
             )
             if (subtitle != null) {
-                Text(subtitle, color = GoldSoft, fontSize = 12.sp, lineHeight = 15.sp)
+                Text(subtitle, color = GoldSoft, fontSize = 11.sp, lineHeight = 13.sp)
             }
         }
     }

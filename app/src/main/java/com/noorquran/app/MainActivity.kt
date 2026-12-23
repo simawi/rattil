@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -125,6 +126,7 @@ private data class TabDef(val label: String, val icon: ImageVector, val screen: 
 private val TABS = listOf(
     TabDef("ورد اليوم", Icons.Filled.MenuBook, Screen.Home),
     TabDef("الأذكار", Icons.Filled.WbSunny, Screen.Adhkar),
+    TabDef("التلاوة", Icons.Filled.Headphones, Screen.Audio),
     TabDef("الصلاة", Icons.Filled.Mosque, Screen.Prayer),
     TabDef("الفهرس", Icons.Filled.Home, Screen.Index),
     TabDef("المزيد", Icons.Filled.MoreHoriz, Screen.More)
@@ -179,16 +181,22 @@ fun AppRoot(vm: AppViewModel) {
                 if (isTabRoot) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 4.dp
+                        tonalElevation = 4.dp,
+                        modifier = Modifier.height(56.dp)
                     ) {
                         for (tab in TABS) {
                             NavigationBarItem(
                                 selected = screen == tab.screen,
                                 onClick = { vm.selectTab(tab.screen) },
                                 icon = {
-                                    Icon(tab.icon, contentDescription = tab.label)
+                                    Icon(
+                                        tab.icon, contentDescription = tab.label,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 },
-                                label = { Text(tab.label, fontSize = 12.sp) },
+                                label = {
+                                    Text(tab.label, fontSize = 11.sp, lineHeight = 13.sp)
+                                },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Emerald,
                                     selectedTextColor = Emerald,
