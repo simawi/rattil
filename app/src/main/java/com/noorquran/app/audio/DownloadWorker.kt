@@ -47,11 +47,15 @@ class DownloadWorker(
         val part = AudioFiles.partFile(context, code, surah, quality)
 
         if (target.exists() && target.length() > 0) {
-            recordDownload(context, code, surah, quality, target.length())
-            fetchTimings(context, reciter, surah)
-            return@withContext Result.success(
-                workDataOf(KEY_CODE to code, KEY_SURAH to surah, KEY_BYTES to target.length())
-            )
+            if (looksLikeMp3(target)) {
+                recordDownload(context, code, surah, quality, target.length())
+                fetchTimings(context, reciter, surah)
+                return@withContext Result.success(
+                    workDataOf(KEY_CODE to code, KEY_SURAH to surah, KEY_BYTES to target.length())
+                )
+            }
+            // Never report an existing corrupt/HTML error file as downloaded.
+            target.delete()
         }
 
         val url = mp3Url(reciter, surah, quality)
@@ -65,10 +69,19 @@ class DownloadWorker(
             val total: Long
             when {
                 response == HttpURLConnection.HTTP_PARTIAL -> {
-                    append = true
                     val range = connection.getHeaderField("Content-Range")
-                    val rangeTotal = range?.substringAfterLast('/')?.toLongOrNull()
-                    total = rangeTotal ?: (have + connection.contentLengthLong)
+                    val match = Regex("""bytes\\s+(\\d+)-(\\d+)/(\\d+)""", RegexOption.IGNORE_CASE)
+                        .matchEntire(range?.trim().orEmpty())
+                    val rangeStart = match?.groupValues?.get(1)?.toLongOrNull()
+                    val rangeTotal = match?.groupValues?.get(3)?.toLongOrNull()
+                    // Appending is safe only when the server confirms the exact
+                    // byte offset requested. Otherwise restart from byte zero.
+                    if (rangeStart != have || rangeTotal == null || rangeTotal < have) {
+                        part.delete()
+                        return@withContext Result.retry()
+                    }
+                    append = true
+                    total = rangeTotal
                 }
                 response in 200..299 -> {
                     append = false
