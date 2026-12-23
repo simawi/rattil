@@ -196,7 +196,13 @@ fun AppRoot(vm: AppViewModel) {
                                     )
                                 },
                                 label = {
-                                    Text(\n                                        tab.label,\n                                        fontSize = 11.sp,\n                                        lineHeight = 13.sp,\n                                        fontWeight = if (screen == tab.screen) FontWeight.SemiBold else FontWeight.Medium,\n                                        maxLines = 1\n                                    )
+                                    Text(
+                                        tab.label,
+                                        fontSize = 11.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = if (screen == tab.screen) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Emerald,
