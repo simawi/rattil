@@ -1,0 +1,62 @@
+name: Verify RATTIL rebuild branch
+
+on:
+  push:
+    branches:
+      - rebuild/v1.3
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rattil-rebuild-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Compile APK and AAB (no release publishing)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore binary assets from base64
+        shell: bash
+        run: |
+          set -euo pipefail
+          for part in $(find . -name '*.b64.[0-9][0-9]' -not -path './.git/*' | sort); do
+            base="${part%.*}"
+            cat "$part" >> "$base"
+            rm "$part"
+          done
+          find . -name '*.b64' -not -path './.git/*' -print0 |
+          while IFS= read -r -d '' f; do
+            out="${f%.b64}"
+            if [ ! -f "$out" ]; then
+              base64 --decode "$f" > "$out"
+            fi
+            rm "$f"
+          done
+
+      - name: Build release APK and AAB
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - name: Upload verification artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Rattil-rebuild-v1.3-${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 14
