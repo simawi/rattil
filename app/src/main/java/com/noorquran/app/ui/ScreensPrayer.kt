@@ -287,7 +287,7 @@ fun PrayerScreen(vm: AppViewModel) {
                 val tomorrow = PrayerCalc.compute(
                     today.plusDays(1), lat, lon, method, asrFactor, zone
                 )
-                nextName = "الفجر"
+                nextName = "الفجر (غدًا)"
                 nextAt = LocalDateTime.of(today.plusDays(1), tomorrow.fajr)
             }
             val remaining = Duration.between(LocalDateTime.of(today, now), nextAt)
@@ -296,22 +296,22 @@ fun PrayerScreen(vm: AppViewModel) {
 
             item {
                 Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                    shape = RoundedCornerShape(24.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = Emerald)
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().padding(20.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             "الصلاة القادمة: $nextName", color = GoldSoft,
                             fontFamily = AmiriQuranFamily, fontWeight = FontWeight.Bold,
-                            fontSize = 25.sp
+                            fontSize = 20.sp, lineHeight = 24.sp
                         )
                         Text(
                             formatTime12(nextAt.toLocalTime()), color = Ivory,
-                            fontWeight = FontWeight.Bold, fontSize = 34.sp
+                            fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 32.sp
                         )
                         Text(
                             "متبقٍ ${arabicDigits(remH.toInt())} ساعة و" +
@@ -330,7 +330,7 @@ fun PrayerScreen(vm: AppViewModel) {
                             if (isNext) MaterialTheme.colorScheme.secondaryContainer
                             else Color.Transparent
                         )
-                        .padding(horizontal = 20.dp, vertical = 15.dp),
+                        .padding(horizontal = 20.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(

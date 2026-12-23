@@ -48,7 +48,7 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? 
                 Brush.horizontalGradient(listOf(Emerald, EmeraldLight))
             )
             .statusBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 16.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
@@ -61,10 +61,10 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? 
         Column {
             Text(
                 title, color = Ivory, fontFamily = AmiriQuranFamily,
-                fontWeight = FontWeight.Bold, fontSize = 22.sp
+                fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp
             )
             if (subtitle != null) {
-                Text(subtitle, color = GoldSoft, fontSize = 13.sp)
+                Text(subtitle, color = GoldSoft, fontSize = 12.sp, lineHeight = 15.sp)
             }
         }
     }
