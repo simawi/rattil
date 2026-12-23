@@ -790,7 +790,7 @@ private fun MushafPage(
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
         val framePad = with(density) { 6.dp.toPx() }
-        val innerPad = with(density) { 8.dp.toPx() }
+        val innerPad = with(density) { 12.dp.toPx() }
         // Pages 1-2 (Al-Fatiha / start of Al-Baqara) have only 8 content
         // lines in the Madinah layout; they get a dedicated medallion page:
         // no side margin, taller lines, larger type, ornamental inner frame.
@@ -939,6 +939,11 @@ private fun measurePage(
 ): List<MeasuredLine> {
     paint.textSize = fontPx
     paint.textScaleX = 1f
+    // Safe inset: justified lines must never touch the frame edges,
+    // because Amiri/Scheherazade glyphs and diacritics overhang their
+    // advance at line starts/ends and were clipped by the frame.
+    val safeInset = fontPx * 0.38f
+    val targetWidth = (contentWidth - safeInset * 2f).coerceAtLeast(50f)
     val minGap = fontPx * 0.22f
     val markerWidth = fontPx * 1.42f
     val bounds = android.graphics.Rect()
@@ -985,29 +990,29 @@ private fun measurePage(
         val sumWidths = raw.sumOf { it.width.toDouble() }.toFloat()
         val natural = sumWidths + minGap * (raw.size - 1)
         val justify = (!line.centered || specialPage) &&
-            natural >= contentWidth * 0.62f && raw.size > 1
+            natural >= targetWidth * 0.62f && raw.size > 1
         var scaleX = 1f
         var fontFactor = 1f
         var gap = minGap
-        if (natural > contentWidth) {
+        if (natural > targetWidth) {
             // Condense this line; shrink its font only if condensing to
             // the floor still does not fit, so it can never overflow.
-            scaleX = maxOf(0.80f, contentWidth / natural)
-            if (natural * scaleX > contentWidth) {
-                fontFactor = contentWidth / (natural * scaleX)
+            scaleX = maxOf(0.80f, targetWidth / natural)
+            if (natural * scaleX > targetWidth) {
+                fontFactor = targetWidth / (natural * scaleX)
             }
-            gap = minGap * fontFactor
+            gap = minGap * scaleX * fontFactor
         } else if (justify) {
-            val extra = contentWidth - natural
+            val extra = targetWidth - natural
             scaleX = minOf(1.18f, 1f + extra / sumWidths * 0.55f)
-            val remaining = contentWidth -
+            val remaining = targetWidth -
                 (sumWidths * scaleX + minGap * (raw.size - 1))
             gap = minGap + remaining / (raw.size - 1)
         }
         val totalWidth = sumWidths * scaleX * fontFactor + gap * (raw.size - 1)
         // RTL placement: justified lines start at the right edge and end
         // exactly at the left edge; centered lines are centered.
-        var cursor = if (justify) contentWidth else (contentWidth + totalWidth) / 2f
+        var cursor = if (justify) safeInset + targetWidth else safeInset + (targetWidth + totalWidth) / 2f
         val items = raw.map { item ->
             val width = item.width * scaleX * fontFactor
             cursor -= width
