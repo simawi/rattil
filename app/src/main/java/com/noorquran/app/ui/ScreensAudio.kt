@@ -122,37 +122,17 @@ fun AudioScreen(vm: AppViewModel) {
             )
         }
         item {
-            Card(
-                Modifier.fillMaxWidth().padding(16.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Emerald)
-            ) {
-                Column(Modifier.padding(18.dp)) {
-                    Text(
-                        "تلاوة كاملة لكل قارئ", color = GoldSoft,
-                        fontFamily = AmiriQuranFamily, fontWeight = FontWeight.Bold,
-                        fontSize = 23.sp
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "اختر قارئًا ثم أي سورة: تُشغَّل مباشرة من MP3Quran.net أو " +
-                            "تُنزَّل على هاتفك (سورة واحدة أو المصحف كاملًا) مع " +
-                            "استئناف التنزيل عند انقطاع الشبكة، وتمييز الآية " +
-                            "الجارية في المصحف.",
-                        color = Ivory, fontSize = 14.sp, lineHeight = 23.sp
-                    )
-                    if (activeDownloads > 0) {
-                        Spacer(Modifier.height(10.dp))
-                        Button(onClick = { vm.navigate(Screen.Downloads) }) {
-                            Icon(Icons.Filled.Download, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                "تنزيلات جارية: ${arabicDigits(activeDownloads)} — إدارتها"
-                            )
-                        }
-                    }
+            if (activeDownloads > 0) {
+                Button(
+                    onClick = { vm.navigate(Screen.Downloads) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("تنزيلات جارية: ${arabicDigits(activeDownloads)} — إدارتها")
                 }
             }
+            Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
                 label = { Text("ابحث عن قارئ") },
@@ -1050,11 +1030,11 @@ fun DownloadsScreen(vm: AppViewModel) {
         item { ScreenHeader("إدارة التنزيلات", onBack = { vm.back() }) }
         item {
             Card(
-                Modifier.fillMaxWidth().padding(16.dp),
-                shape = RoundedCornerShape(20.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = Emerald)
             ) {
-                Column(Modifier.padding(18.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text(
                         "التلاوات المنزّلة على هاتفك", color = GoldSoft,
                         fontFamily = AmiriQuranFamily, fontWeight = FontWeight.Bold,
