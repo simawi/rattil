@@ -138,14 +138,14 @@ fun HomeScreen(vm: AppViewModel) {
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Emerald, EmeraldLight)))
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
             ) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
                                 "رَتِّل", color = GoldSoft, fontFamily = AmiriQuranFamily,
-                                fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 34.sp
+                                fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 28.sp
                             )
                             Text(
                                 "RATTIL", color = GoldSoft.copy(alpha = 0.85f),

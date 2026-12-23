@@ -48,7 +48,7 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)? = null, subtitle: String? 
                 Brush.horizontalGradient(listOf(Emerald, EmeraldLight))
             )
             .statusBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
