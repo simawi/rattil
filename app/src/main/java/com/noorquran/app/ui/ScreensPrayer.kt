@@ -287,9 +287,9 @@ fun PrayerScreen(vm: AppViewModel) {
             }
         } else {
             val zone = zoneOrDefault(zoneId)
-            val today = remember(clockMinute, zoneId) { LocalDate.now(zone) }
+            val today = LocalDate.now(zone)
             val prayers = PrayerCalc.compute(today, lat, lon, method, asrFactor, zone)
-            val now = remember(clockMinute, zoneId) { LocalTime.now(zone) }
+            val now = LocalTime.now(zone)
             val list = prayers.asList()
             val next = list.firstOrNull { it.second.isAfter(now) }
             val nextName: String
