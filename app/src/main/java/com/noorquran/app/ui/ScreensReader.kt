@@ -205,7 +205,8 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        Icons.Filled.Bookmark, contentDescription = null,
+                        Icons.Filled.Bookmark,
+                        modifier = Modifier.size(18.dp), contentDescription = null,
                         tint = if (isBookmark) Gold
                         else MaterialTheme.colorScheme.onSurface
                     )
@@ -217,7 +218,8 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(
-                        Icons.Filled.Favorite, contentDescription = null,
+                        Icons.Filled.Favorite,
+                        modifier = Modifier.size(18.dp), contentDescription = null,
                         tint = if (isFavorite) Gold
                         else MaterialTheme.colorScheme.onSurface
                     )
@@ -228,7 +230,8 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                     onClick = { shareVerseImage(context, ayah, surah?.nameAr ?: "") },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.Share, contentDescription = null)
+                    Icon(Icons.Filled.Share,
+                        modifier = Modifier.size(18.dp), contentDescription = null)
                     Spacer(Modifier.size(6.dp))
                     Text("مشاركة")
                 }
@@ -239,7 +242,8 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = null)
+                    Icon(Icons.Filled.ContentCopy,
+                        modifier = Modifier.size(18.dp), contentDescription = null)
                     Spacer(Modifier.size(6.dp))
                     Text("نسخ")
                 }
@@ -253,7 +257,8 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                     onClick = { vm.navigate(Screen.Mushaf(page, surahNumber, ayahNumber)) },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.MenuBook, contentDescription = null)
+                    Icon(Icons.Filled.MenuBook,
+                        modifier = Modifier.size(18.dp), contentDescription = null)
                     Spacer(Modifier.size(6.dp))
                     Text("في المصحف")
                 }
@@ -263,7 +268,8 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Icon(Icons.Filled.PlayArrow,
+                        modifier = Modifier.size(18.dp), contentDescription = null)
                     Spacer(Modifier.size(6.dp))
                     Text("تشغيل من الآية")
                 }
@@ -275,7 +281,8 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Filled.School, contentDescription = null)
+                    Icon(Icons.Filled.School,
+                        modifier = Modifier.size(18.dp), contentDescription = null)
                     Spacer(Modifier.size(6.dp))
                     Text("حفظ")
                 }
@@ -289,7 +296,8 @@ fun AyahDetailScreen(vm: AppViewModel, surahNumber: Int, ayahNumber: Int) {
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 ) {
-                    Icon(Icons.Filled.Headphones, contentDescription = null)
+                    Icon(Icons.Filled.Headphones,
+                        modifier = Modifier.size(18.dp), contentDescription = null)
                     Spacer(Modifier.size(6.dp))
                     Text("تشغيل من مكتبتي (${packages.first().name})")
                 }
