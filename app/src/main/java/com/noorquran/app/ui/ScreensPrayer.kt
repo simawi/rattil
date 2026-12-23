@@ -55,10 +55,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -86,6 +88,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -192,6 +195,17 @@ fun PrayerScreen(vm: AppViewModel) {
         ).show()
     }
 
+    // Refresh the countdown even when no other UI state changes.
+    var clockMinute by remember(zoneId) {
+        mutableLongStateOf(System.currentTimeMillis() / 60_000L)
+    }
+    LaunchedEffect(zoneId) {
+        while (true) {
+            delay(15_000L)
+            clockMinute = System.currentTimeMillis() / 60_000L
+        }
+    }
+
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             ScreenHeader(
@@ -273,9 +287,9 @@ fun PrayerScreen(vm: AppViewModel) {
             }
         } else {
             val zone = zoneOrDefault(zoneId)
-            val today = LocalDate.now(zone)
+            val today = remember(clockMinute, zoneId) { LocalDate.now(zone) }
             val prayers = PrayerCalc.compute(today, lat, lon, method, asrFactor, zone)
-            val now = LocalTime.now(zone)
+            val now = remember(clockMinute, zoneId) { LocalTime.now(zone) }
             val list = prayers.asList()
             val next = list.firstOrNull { it.second.isAfter(now) }
             val nextName: String
