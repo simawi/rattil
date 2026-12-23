@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Mosque
@@ -129,7 +129,7 @@ private val TABS = listOf(
     TabDef("ورد اليوم", Icons.Filled.MenuBook, Screen.Home),
     TabDef("الأذكار", Icons.Filled.WbSunny, Screen.Adhkar),
     TabDef("الصلاة", Icons.Filled.Mosque, Screen.Prayer),
-    TabDef("الفهرس", Icons.Filled.Home, Screen.Index),
+    TabDef("الفهرس", Icons.Filled.List, Screen.Index),
     TabDef("المزيد", Icons.Filled.MoreHoriz, Screen.More)
 )
 
@@ -183,7 +183,7 @@ fun AppRoot(vm: AppViewModel) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 4.dp,
-                        modifier = Modifier.height(64.dp)
+                        modifier = Modifier.height(70.dp)
                     ) {
                         for (tab in TABS) {
                             NavigationBarItem(
@@ -192,11 +192,11 @@ fun AppRoot(vm: AppViewModel) {
                                 icon = {
                                     Icon(
                                         tab.icon, contentDescription = tab.label,
-                                        modifier = Modifier.size(21.dp)
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 },
                                 label = {
-                                    Text(tab.label, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
+                                    Text(\n                                        tab.label,\n                                        fontSize = 11.sp,\n                                        lineHeight = 13.sp,\n                                        fontWeight = if (screen == tab.screen) FontWeight.SemiBold else FontWeight.Medium,\n                                        maxLines = 1\n                                    )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Emerald,
