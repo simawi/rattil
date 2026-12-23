@@ -286,59 +286,6 @@ fun HomeScreen(vm: AppViewModel) {
             }
         }
 
-        // ---- Shortcuts ----
-        item {
-            Text(
-                "أقسام سريعة", fontWeight = FontWeight.Bold, fontSize = 17.sp,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
-            )
-            val shortcuts = listOf(
-                Triple("البحث", Icons.Filled.Search, Screen.Search),
-                Triple("العلامات", Icons.Filled.Bookmark, Screen.Bookmarks),
-                Triple("الحفظ", Icons.Filled.School, Screen.Memorization),
-                Triple("الختمة", Icons.Filled.Repeat, Screen.Khatmah),
-                Triple("المسبحة", Icons.Filled.TouchApp, Screen.Tasbih),
-                Triple("الهجري", Icons.Filled.DateRange, Screen.Hijri),
-                Triple("الصلاة", Icons.Filled.Mosque, Screen.Prayer),
-                Triple("التلاوة", Icons.Filled.Headphones, Screen.Audio),
-                Triple("دعم التطبيق", Icons.Filled.Favorite, Screen.Support)
-            )
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.height(348.dp)
-            ) {
-                items(shortcuts) { (title, icon, screen) ->
-                    Card(
-                        modifier = Modifier.clickable { vm.navigate(screen) },
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        )
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth()
-                                .padding(vertical = 16.dp, horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                icon, contentDescription = title,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(30.dp)
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
     }
 }
 
