@@ -790,7 +790,7 @@ private fun MushafPage(
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
         val framePad = with(density) { 6.dp.toPx() }
-        val innerPad = with(density) { 12.dp.toPx() }
+        val innerPad = with(density) { 7.dp.toPx() }
         // Pages 1-2 (Al-Fatiha / start of Al-Baqara) have only 8 content
         // lines in the Madinah layout; they get a dedicated medallion page:
         // no side margin, taller lines, larger type, ornamental inner frame.
@@ -944,8 +944,8 @@ private fun measurePage(
     // advance at line starts/ends and were clipped by the frame.
     val safeInset = fontPx * 0.38f
     val targetWidth = (contentWidth - safeInset * 2f).coerceAtLeast(50f)
-    val minGap = fontPx * 0.22f
-    val markerWidth = fontPx * 1.58f
+    val minGap = fontPx * 0.14f
+    val markerWidth = fontPx * 1.25f
     val bounds = android.graphics.Rect()
     return data.pages[page - 1].map { line ->
         if (line !is MushafLine.AyahLine) {
@@ -1005,14 +1005,14 @@ private fun measurePage(
             gap = minGap * scaleX * fontFactor
         } else if (justify) {
             val extra = targetWidth - natural
-            scaleX = minOf(1.22f, 1f + extra / sumWidths * 0.55f)
+            scaleX = minOf(1.32f, 1f + extra / sumWidths * 0.90f)
             val remaining = targetWidth -
                 (sumWidths * scaleX + minGap * (raw.size - 1))
             gap = minGap + remaining / (raw.size - 1)
             // Cap word spacing: a short line is centered with sane gaps
             // instead of being stretched edge-to-edge with huge spaces
             // (the Fatiha-page defect).
-            val maxGap = minGap + fontPx * 0.42f
+            val maxGap = minGap + fontPx * 0.30f
             if (gap > maxGap) {
                 gap = maxGap
                 justify = false
@@ -1073,12 +1073,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
     drawRect(
         colors.frameSoft, Offset(outer, outer),
         Size(widthPx - outer * 2, heightPx - outer * 2),
-        style = Stroke(width = 2.2f * densityScale)
-    )
-    drawRect(
-        colors.frame, Offset(inner, inner),
-        Size(widthPx - inner * 2, heightPx - inner * 2),
-        style = Stroke(width = 1.1f * densityScale)
+        style = Stroke(width = 1.6f * densityScale)
     )
     // Corner diamonds + dots
     val corners = listOf(
@@ -1148,13 +1143,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
             cornerRadius = CornerRadius(lineHeight * 0.28f),
             style = Stroke(width = 2.2f * densityScale)
         )
-        drawRoundRect(
-            colors.frame,
-            topLeft = Offset(blockLeft + innerPad * 0.45f, blockTop + innerPad * 0.45f),
-            size = Size(blockWidth - innerPad * 0.9f, blockHeight - innerPad * 0.9f),
-            cornerRadius = CornerRadius(lineHeight * 0.24f),
-            style = Stroke(width = 1.1f * densityScale)
-        )
         for (corner in listOf(
             Offset(blockLeft, blockTop), Offset(blockLeft + blockWidth, blockTop),
             Offset(blockLeft, blockTop + blockHeight),
@@ -1174,8 +1162,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
                 val surah = data.surah(line.surah)
                 val bannerLeft = contentLeft
                 val bannerWidth = contentWidth + marginPx
-                val bannerTop = top + lineHeight * 0.1f
-                val bannerHeight = lineHeight * 0.8f
+                val bannerTop = top + lineHeight * 0.16f
+                val bannerHeight = lineHeight * 0.68f
                 drawRoundRect(
                     brush = Brush.horizontalGradient(colors.banner),
                     topLeft = Offset(bannerLeft, bannerTop),
@@ -1264,7 +1252,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMushafPage(
                     if (item.isMarker) {
                         drawAyahMarker(
                             center = Offset(x + item.width / 2f, centerY),
-                            radius = measuredLine.fontPx * 0.54f,
+                            radius = measuredLine.fontPx * 0.46f,
                             number = item.text,
                             colors = colors,
                             paint = paint,
@@ -1365,16 +1353,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAyahMarker(
     typeface: Typeface,
     densityScale: Float
 ) {
-    // Rosette: outer diamond points + double circle + number.
-    drawDiamond(center, radius * 1.22f, colors.frameSoft.copy(alpha = 0.55f))
-    drawCircle(colors.page, radius, center)
+    // Small light-green circular marker inline at the ayah end.
+    drawCircle(colors.frameSoft.copy(alpha = 0.28f), radius, center)
     drawCircle(
-        colors.frameSoft, radius, center,
-        style = Stroke(width = 1.5f * densityScale)
-    )
-    drawCircle(
-        colors.frame, radius * 0.8f, center,
-        style = Stroke(width = 0.9f * densityScale)
+        colors.frame, radius, center,
+        style = Stroke(width = 1.1f * densityScale)
     )
     paint.typeface = typeface
     paint.textScaleX = 1f
