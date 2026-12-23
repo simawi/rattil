@@ -13,8 +13,8 @@ android {
         applicationId = "com.noorquran.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.2.2"
+        versionCode = 9
+        versionName = "1.2.3"
     }
 
     val keystoreFile = System.getenv("KEYSTORE_FILE")

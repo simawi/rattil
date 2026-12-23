@@ -296,22 +296,22 @@ fun PrayerScreen(vm: AppViewModel) {
 
             item {
                 Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(20.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = Emerald)
                 ) {
                     Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             "الصلاة القادمة: $nextName", color = GoldSoft,
                             fontFamily = AmiriQuranFamily, fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp, lineHeight = 24.sp
+                            fontSize = 17.sp, lineHeight = 21.sp
                         )
                         Text(
                             formatTime12(nextAt.toLocalTime()), color = Ivory,
-                            fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 32.sp
+                            fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 28.sp
                         )
                         Text(
                             "متبقٍ ${arabicDigits(remH.toInt())} ساعة و" +
@@ -330,13 +330,13 @@ fun PrayerScreen(vm: AppViewModel) {
                             if (isNext) MaterialTheme.colorScheme.secondaryContainer
                             else Color.Transparent
                         )
-                        .padding(horizontal = 20.dp, vertical = 11.dp),
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         Icons.Filled.Mosque, contentDescription = null,
                         tint = if (isNext) Gold else EmeraldLight,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                     Spacer(Modifier.width(14.dp))
                     Text(
@@ -445,10 +445,8 @@ fun PrayerScreen(vm: AppViewModel) {
                         Text("إدخال الإحداثيات يدويًا")
                     }
                     Text(
-                        "المواقيت محسوبة فلكيًا على هاتفك بطريقة «${method.nameAr}» " +
-                            "لإحداثيات ${"%.4f".format(lat)}، ${"%.4f".format(lon)}. " +
-                            "قد تختلف دقائق عن تقويم مسجدك المحلي — اعتمد تقويم " +
-                            "مدينتك عند الاختلاف.",
+                        "قد تختلف المواقيت دقائق عن تقويم مسجدك المحلي — " +
+                            "اعتمد تقويم مدينتك عند الاختلاف.",
                         fontSize = 12.sp, lineHeight = 19.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

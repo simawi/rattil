@@ -108,8 +108,12 @@ val HIJRI_MONTHS = listOf(
     "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"
 )
 
+/** Single Hijri date source for every screen (device timezone). */
+fun hijriToday(): HijrahDate =
+    HijrahDate.from(LocalDate.now(java.time.ZoneId.systemDefault()))
+
 fun hijriTodayText(): String {
-    val h = HijrahDate.from(LocalDate.now())
+    val h = hijriToday()
     return "${arabicDigits(h.get(java.time.temporal.ChronoField.DAY_OF_MONTH))} " +
         "${HIJRI_MONTHS[h.get(java.time.temporal.ChronoField.MONTH_OF_YEAR) - 1]} " +
         "${arabicDigits(h.get(java.time.temporal.ChronoField.YEAR))} هـ"
@@ -412,7 +416,7 @@ private fun WirdCard(
                         fontWeight = FontWeight.Bold, fontSize = 15.sp
                     )
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     vm.basmala, fontFamily = AmiriQuranFamily,
                     fontSize = 23.sp, textAlign = TextAlign.Center,
@@ -422,12 +426,12 @@ private fun WirdCard(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     snippet, fontFamily = AmiriQuranFamily,
-                    fontSize = 25.sp, lineHeight = 48.sp,
+                    fontSize = 24.sp, lineHeight = 42.sp,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(10.dp))
                 HorizontalDivider(color = Gold.copy(alpha = 0.35f))
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -436,6 +440,7 @@ private fun WirdCard(
                     Text(
                         "سورة $startSurahName — آية ${arabicDigits(startAyah?.ayah ?: 1)}",
                         fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                        maxLines = 1, softWrap = false,
                         color = Emerald, modifier = Modifier.weight(1f)
                     )
                     Text(
@@ -453,6 +458,7 @@ private fun WirdCard(
                     Text(
                         "إلى سورة $endSurahName — آية ${arabicDigits(endAyah?.ayah ?: 1)}",
                         fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                        maxLines = 1, softWrap = false,
                         color = Emerald, modifier = Modifier.weight(1f)
                     )
                     Text(
@@ -499,7 +505,7 @@ private fun WirdCard(
             ) {
                 Icon(Icons.Filled.MenuBook, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("اقرأ الورد", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("اقرأ الورد", fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, softWrap = false)
             }
             Button(
                 onClick = { vm.markWirdDone() },
@@ -1341,7 +1347,7 @@ fun MoreScreen(vm: AppViewModel) {
             ) { vm.navigate(Screen.Licenses) }
         }
         item {
-            MoreRow("عن رَتِّل", Icons.Filled.Share, subtitle = "الإصدار ١٫٢٫٢") {
+            MoreRow("عن رَتِّل", Icons.Filled.Share, subtitle = "الإصدار ١٫٢٫٣") {
                 showAbout = true
             }
         }
@@ -1354,7 +1360,7 @@ fun MoreScreen(vm: AppViewModel) {
             title = { Text("رَتِّل — RATTIL", fontFamily = AmiriQuranFamily) },
             text = {
                 Text(
-                    "الإصدار ١٫٢٫٢\n\n" +
+                    "الإصدار ١٫٢٫٣\n\n" +
                         "مصحف مدني كامل (٦٠٤ صفحات) بالرسم العثماني، وتفسير ميسّر، " +
                         "وورد يومي وختمة، وحفظ وأذكار، ومواقيت صلاة وقبلة — " +
                         "كلها تعمل دون إنترنت. الإنترنت يُستخدم فقط عند طلبك " +

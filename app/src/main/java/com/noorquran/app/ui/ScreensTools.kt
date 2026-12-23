@@ -1149,7 +1149,7 @@ private fun vibrate(context: Context) {
 @Composable
 fun HijriScreen(vm: AppViewModel) {
     var monthOffset by remember { mutableIntStateOf(0) }
-    val today = HijrahDate.from(LocalDate.now())
+    val today = hijriToday()
     val shown = today.plus(monthOffset.toLong(), ChronoUnit.MONTHS)
     val year = shown.get(ChronoField.YEAR)
     val month = shown.get(ChronoField.MONTH_OF_YEAR)
@@ -1646,7 +1646,7 @@ fun SettingsScreen(vm: AppViewModel) {
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "رَتِّل — RATTIL — الإصدار ١٫٢٫٢\n" +
+                "رَتِّل — RATTIL — الإصدار ١٫٢٫٣\n" +
                     "القراءة والتفسير والأذكار دون إنترنت؛ الإنترنت لبثّ التلاوة " +
                     "وتنزيلها بطلبك فقط. لا حسابات، لا إعلانات، لا تتبّع.",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

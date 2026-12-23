@@ -676,6 +676,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun pollPlayer() {
         viewModelScope.launch {
             var ticks = 0
+            var bufferingSinceMs = 0L
             while (true) {
                 delay(500)
                 val c = controller ?: continue
@@ -686,10 +687,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (state.source == "mp3q" && currentTimings.isNotEmpty()) {
                     ayah = Timings.ayahAt(currentTimings, position) ?: 0
                 }
+                val isBuffering = c.playbackState == Player.STATE_BUFFERING
+                if (isBuffering && !c.isPlaying) {
+                    if (bufferingSinceMs == 0L) {
+                        bufferingSinceMs = System.currentTimeMillis()
+                    } else if (System.currentTimeMillis() - bufferingSinceMs > 35_000) {
+                        // Never leave the player stuck on "loading":
+                        // stop and surface a real, actionable error.
+                        bufferingSinceMs = 0L
+                        c.pause()
+                        _player.value = state.copy(
+                            buffering = false, isPlaying = false,
+                            error = "توقف التحميل — تحقق من الاتصال بالإنترنت " +
+                                "ثم اضغط تشغيل، أو نزّل السورة للاستماع دون إنترنت."
+                        )
+                        showToast("توقف تحميل التلاوة — تحقق من الاتصال")
+                        continue
+                    }
+                } else {
+                    bufferingSinceMs = 0L
+                }
                 _player.value = state.copy(
                     positionMs = position,
                     durationMs = c.duration.coerceAtLeast(0),
-                    buffering = c.playbackState == Player.STATE_BUFFERING,
+                    buffering = isBuffering,
                     ayah = ayah,
                     currentRef = "${state.surah}:$ayah"
                 )
