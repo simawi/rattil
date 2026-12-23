@@ -1375,7 +1375,7 @@ private fun AyahActionButton(
                 tint = tint ?: if (filled) {
                     MaterialTheme.colorScheme.onPrimary
                 } else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(18.dp)
             )
             Spacer(Modifier.height(3.dp))
             Text(
