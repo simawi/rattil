@@ -604,7 +604,8 @@ fun IndexScreen(vm: AppViewModel) {
                     selected = tab == i, onClick = { tab = i },
                     text = {
                         Text(
-                            title, fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                            title, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                            maxLines = 1, softWrap = false,
                             color = if (tab == i) GoldSoft else Ivory.copy(alpha = 0.75f)
                         )
                     }
