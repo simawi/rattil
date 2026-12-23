@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.noorquran.app.ui.AdhkarChapterScreen
 import com.noorquran.app.ui.AdhkarScreen
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = false
         setContent {
             val vm: AppViewModel = viewModel()
             val settings by vm.settings.collectAsState()
@@ -183,7 +185,6 @@ fun AppRoot(vm: AppViewModel) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 4.dp,
-                        modifier = Modifier.height(70.dp)
                     ) {
                         for (tab in TABS) {
                             NavigationBarItem(
