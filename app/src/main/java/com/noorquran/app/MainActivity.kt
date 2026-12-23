@@ -123,10 +123,11 @@ class MainActivity : ComponentActivity() {
 
 private data class TabDef(val label: String, val icon: ImageVector, val screen: Screen)
 
+// Keep the primary navigation to five destinations on narrow phones.
+// Audio remains available from the home screen, reciter library and mini-player.
 private val TABS = listOf(
     TabDef("ورد اليوم", Icons.Filled.MenuBook, Screen.Home),
     TabDef("الأذكار", Icons.Filled.WbSunny, Screen.Adhkar),
-    TabDef("التلاوة", Icons.Filled.Headphones, Screen.Audio),
     TabDef("الصلاة", Icons.Filled.Mosque, Screen.Prayer),
     TabDef("الفهرس", Icons.Filled.Home, Screen.Index),
     TabDef("المزيد", Icons.Filled.MoreHoriz, Screen.More)
@@ -182,7 +183,7 @@ fun AppRoot(vm: AppViewModel) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 4.dp,
-                        modifier = Modifier.height(56.dp)
+                        modifier = Modifier.height(64.dp)
                     ) {
                         for (tab in TABS) {
                             NavigationBarItem(
@@ -191,11 +192,11 @@ fun AppRoot(vm: AppViewModel) {
                                 icon = {
                                     Icon(
                                         tab.icon, contentDescription = tab.label,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 },
                                 label = {
-                                    Text(tab.label, fontSize = 11.sp, lineHeight = 13.sp)
+                                    Text(tab.label, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
                                 },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Emerald,
