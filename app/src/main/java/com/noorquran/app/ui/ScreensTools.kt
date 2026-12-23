@@ -1646,7 +1646,7 @@ fun SettingsScreen(vm: AppViewModel) {
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "رَتِّل — RATTIL — الإصدار ١٫٢٫٣\n" +
+                "رَتِّل — RATTIL — الإصدار ١٫٢٫٤\n" +
                     "القراءة والتفسير والأذكار دون إنترنت؛ الإنترنت لبثّ التلاوة " +
                     "وتنزيلها بطلبك فقط. لا حسابات، لا إعلانات، لا تتبّع.",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

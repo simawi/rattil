@@ -99,6 +99,12 @@ interface UserDao {
     @Query("DELETE FROM bookmarks WHERE surah=:surah AND ayah=:ayah AND kind=:kind")
     suspend fun deleteBookmark(surah: Int, ayah: Int, kind: String)
 
+    @Query(
+        "UPDATE bookmarks SET note=:note " +
+            "WHERE surah=:surah AND ayah=:ayah AND kind=:kind"
+    )
+    suspend fun updateBookmarkNote(surah: Int, ayah: Int, kind: String, note: String)
+
     @Query("SELECT * FROM kv")
     fun kvAll(): Flow<List<KvEntity>>
 

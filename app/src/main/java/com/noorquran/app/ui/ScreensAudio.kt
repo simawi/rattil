@@ -1080,7 +1080,12 @@ fun DownloadsScreen(vm: AppViewModel) {
                                             if (prog.percent >= 0) {
                                                 "${arabicDigits(prog.percent)}٪ • " +
                                                     "${formatBytes(prog.bytes)} من " +
-                                                    formatBytes(prog.total)
+                                                    "${formatBytes(prog.total)} • " +
+                                                    "المتبقي " +
+                                                    formatBytes(
+                                                        (prog.total - prog.bytes)
+                                                            .coerceAtLeast(0)
+                                                    )
                                             } else "يُنزَّل الآن…"
                                         "enqueued" -> "في قائمة الانتظار"
                                         else -> "فشل — سيُستأنف تلقائيًا أو اضغط إلغاء"

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FolderOpen
@@ -956,6 +957,13 @@ fun BookmarksScreen(vm: AppViewModel) {
     var tab by remember { mutableIntStateOf(0) }
     val kind = if (tab == 0) "bookmark" else "favorite"
     val shown = bookmarks.filter { it.kind == kind }
+    var confirmDelete by remember {
+        mutableStateOf<com.noorquran.app.data.BookmarkEntity?>(null)
+    }
+    var renameTarget by remember {
+        mutableStateOf<com.noorquran.app.data.BookmarkEntity?>(null)
+    }
+    var renameText by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader("العلامات والمفضلة", onBack = { vm.back() })
         TabRow(selectedTabIndex = tab) {
@@ -997,6 +1005,12 @@ fun BookmarksScreen(vm: AppViewModel) {
                                     "صفحة ${arabicDigits(page)}",
                                 fontWeight = FontWeight.Bold, color = Gold, fontSize = 13.sp
                             )
+                            if (b.note.isNotBlank()) {
+                                Text(
+                                    b.note, fontWeight = FontWeight.Bold,
+                                    color = Emerald, fontSize = 15.sp
+                                )
+                            }
                             if (ayah != null) {
                                 Text(
                                     ayah.textUthmani, fontFamily = AmiriQuranFamily,
@@ -1004,14 +1018,59 @@ fun BookmarksScreen(vm: AppViewModel) {
                                 )
                             }
                         }
-                        IconButton(onClick = { vm.toggleBookmark(b.surah, b.ayah, b.kind) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "حذف")
+                        Column {
+                            IconButton(onClick = {
+                                renameTarget = b
+                                renameText = b.note
+                            }) {
+                                Icon(Icons.Filled.Edit, contentDescription = "تسمية العلامة")
+                            }
+                            IconButton(onClick = { confirmDelete = b }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "حذف")
+                            }
                         }
                     }
                 }
             }
             item { Spacer(Modifier.height(16.dp)) }
         }
+    }
+    confirmDelete?.let { b ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("حذف العلامة؟") },
+            text = { Text("سيُحذف موضع سورة ${vm.surahs.firstOrNull { it.number == b.surah }?.nameAr ?: ""} الآية ${arabicDigits(b.ayah)} من علاماتك.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.toggleBookmark(b.surah, b.ayah, b.kind)
+                    confirmDelete = null
+                }) { Text("حذف") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = null }) { Text("إلغاء") }
+            }
+        )
+    }
+    renameTarget?.let { b ->
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text("اسم العلامة") },
+            text = {
+                OutlinedTextField(
+                    value = renameText, onValueChange = { renameText = it },
+                    label = { Text("مثال: ورد الفجر") }, singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.renameBookmark(b.surah, b.ayah, b.kind, renameText)
+                    renameTarget = null
+                }) { Text("حفظ") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) { Text("إلغاء") }
+            }
+        )
     }
 }
 
@@ -1347,7 +1406,7 @@ fun MoreScreen(vm: AppViewModel) {
             ) { vm.navigate(Screen.Licenses) }
         }
         item {
-            MoreRow("عن رَتِّل", Icons.Filled.Share, subtitle = "الإصدار ١٫٢٫٣") {
+            MoreRow("عن رَتِّل", Icons.Filled.Share, subtitle = "الإصدار ١٫٢٫٤") {
                 showAbout = true
             }
         }
@@ -1360,7 +1419,7 @@ fun MoreScreen(vm: AppViewModel) {
             title = { Text("رَتِّل — RATTIL", fontFamily = AmiriQuranFamily) },
             text = {
                 Text(
-                    "الإصدار ١٫٢٫٣\n\n" +
+                    "الإصدار ١٫٢٫٤\n\n" +
                         "مصحف مدني كامل (٦٠٤ صفحات) بالرسم العثماني، وتفسير ميسّر، " +
                         "وورد يومي وختمة، وحفظ وأذكار، ومواقيت صلاة وقبلة — " +
                         "كلها تعمل دون إنترنت. الإنترنت يُستخدم فقط عند طلبك " +

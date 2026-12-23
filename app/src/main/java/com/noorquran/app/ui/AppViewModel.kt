@@ -177,7 +177,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val stack: StateFlow<List<Screen>> = _stack
     val screen: Screen get() = _stack.value.last()
 
-    fun navigate(to: Screen) { _stack.value = _stack.value + to }
+    fun navigate(to: Screen) {
+        // Double-tap guard: never push the same screen twice in a row.
+        if (_stack.value.lastOrNull() == to) return
+        _stack.value = _stack.value + to
+    }
     fun replaceTop(to: Screen) { _stack.value = _stack.value.dropLast(1) + to }
     fun selectTab(to: Screen) { _stack.value = listOf(to) }
     fun back(): Boolean {
@@ -253,6 +257,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (exists) dao.deleteBookmark(surah, ayah, kind)
             else dao.insertBookmark(BookmarkEntity(surah = surah, ayah = ayah, kind = kind))
+        }
+    }
+
+    fun renameBookmark(surah: Int, ayah: Int, kind: String, note: String) {
+        viewModelScope.launch {
+            dao.updateBookmarkNote(surah, ayah, kind, note.trim())
+            showToast("حُفظ اسم العلامة")
         }
     }
 

@@ -141,6 +141,14 @@ class DownloadWorker(
                 // Incomplete (connection dropped mid-stream): resume later.
                 return@withContext Result.retry()
             }
+            if (!looksLikeMp3(part)) {
+                // Size matched but content is not audio (error page etc.):
+                // never mark it downloaded; discard and fail clearly.
+                part.delete()
+                return@withContext Result.failure(
+                    workDataOf(KEY_ERROR to "الملف المنزّل غير صالح — حاول مرة أخرى")
+                )
+            }
             finishFile(context, code, surah, quality, part, target)
             fetchTimings(context, reciter, surah)
             Result.success(
@@ -157,6 +165,20 @@ class DownloadWorker(
         } finally {
             connection?.disconnect()
         }
+    }
+
+    /** MP3 sanity: ID3 tag or MPEG frame sync at the start of file. */
+    private fun looksLikeMp3(file: java.io.File): Boolean {
+        if (file.length() < 1024) return false
+        val head = ByteArray(3)
+        val read = runCatching {
+            file.inputStream().use { it.read(head) }
+        }.getOrDefault(0)
+        if (read < 3) return false
+        if (head[0] == 'I'.code.toByte() && head[1] == 'D'.code.toByte() &&
+            head[2] == '3'.code.toByte()
+        ) return true
+        return head[0] == 0xFF.toByte() && (head[1].toInt() and 0xE0) == 0xE0
     }
 
     private suspend fun finishFile(
