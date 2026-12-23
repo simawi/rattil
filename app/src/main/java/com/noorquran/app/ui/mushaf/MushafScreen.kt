@@ -827,8 +827,8 @@ private fun MushafPage(
         // every justified line touches both edges like the printed page.
         val scheherazade = fontSetting == READER_FONT_SCHEHERAZADE
         val widthDivisor = when {
-            specialPage && page == 1 -> if (scheherazade) 15.0f else 14.2f
-            specialPage -> if (scheherazade) 17.4f else 16.6f
+            specialPage && page == 1 -> if (scheherazade) 16.4f else 15.6f
+            specialPage -> if (scheherazade) 18.0f else 17.2f
             scheherazade -> 18.8f
             else -> 17.6f
         }
@@ -945,7 +945,7 @@ private fun measurePage(
     val safeInset = fontPx * 0.38f
     val targetWidth = (contentWidth - safeInset * 2f).coerceAtLeast(50f)
     val minGap = fontPx * 0.22f
-    val markerWidth = fontPx * 1.42f
+    val markerWidth = fontPx * 1.58f
     val bounds = android.graphics.Rect()
     return data.pages[page - 1].map { line ->
         if (line !is MushafLine.AyahLine) {
@@ -973,7 +973,7 @@ private fun measurePage(
                 paint.getTextBounds(word, 0, word.length, bounds)
                 val leftOverhang = maxOf(0, -bounds.left).toFloat()
                 val width = maxOf(advance, bounds.right.toFloat()) +
-                    leftOverhang + fontPx * 0.06f
+                    leftOverhang + fontPx * 0.10f
                 raw += Raw(
                     word, width, leftOverhang, segment.ref,
                     segment.surah, segment.ayah, false
@@ -989,8 +989,9 @@ private fun measurePage(
         if (raw.isEmpty()) return@map MeasuredLine(line, emptyList(), 1f, fontPx)
         val sumWidths = raw.sumOf { it.width.toDouble() }.toFloat()
         val natural = sumWidths + minGap * (raw.size - 1)
-        val justify = (!line.centered || specialPage) &&
-            natural >= targetWidth * 0.62f && raw.size > 1
+        var justify = (!line.centered || specialPage) &&
+            natural >= targetWidth * (if (specialPage) 0.80f else 0.62f) &&
+            raw.size > 1
         var scaleX = 1f
         var fontFactor = 1f
         var gap = minGap
@@ -1004,10 +1005,18 @@ private fun measurePage(
             gap = minGap * scaleX * fontFactor
         } else if (justify) {
             val extra = targetWidth - natural
-            scaleX = minOf(1.18f, 1f + extra / sumWidths * 0.55f)
+            scaleX = minOf(1.22f, 1f + extra / sumWidths * 0.55f)
             val remaining = targetWidth -
                 (sumWidths * scaleX + minGap * (raw.size - 1))
             gap = minGap + remaining / (raw.size - 1)
+            // Cap word spacing: a short line is centered with sane gaps
+            // instead of being stretched edge-to-edge with huge spaces
+            // (the Fatiha-page defect).
+            val maxGap = minGap + fontPx * 0.42f
+            if (gap > maxGap) {
+                gap = maxGap
+                justify = false
+            }
         }
         val totalWidth = sumWidths * scaleX * fontFactor + gap * (raw.size - 1)
         // RTL placement: justified lines start at the right edge and end
