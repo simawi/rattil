@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -151,7 +152,8 @@ data class WirdInfo(
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     val content = ContentRepository(application)
-    private val dao = UserDatabase.get(application).dao()
+    private val userDb = UserDatabase.get(application)
+    private val dao = userDb.dao()
     private val appContext: Application get() = getApplication()
 
     // ---- Content loaded once on IO (no SQLite on the main thread) ----
@@ -1103,9 +1105,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             root.optJSONArray("bookmarks")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
+                    val surah = o.getInt("surah")
+                    val ayah = o.getInt("ayah")
+                    val kind = o.getString("kind")
+                    require(surah in 1..114 && ayah >= 1) { "موضع علامة غير صالح" }
+                    require(kind == "bookmark" || kind == "favorite") { "نوع علامة غير صالح" }
                     bookmarks += BookmarkEntity(
-                        surah = o.getInt("surah"), ayah = o.getInt("ayah"),
-                        kind = o.getString("kind"), note = o.optString("note"),
+                        surah = surah, ayah = ayah, kind = kind,
+                        note = o.optString("note"),
                         createdAt = o.optLong("created_at", System.currentTimeMillis())
                     )
                 }
@@ -1118,10 +1125,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             root.optJSONArray("memorization")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
+                    val surah = o.getInt("surah")
+                    val ayah = o.getInt("ayah")
+                    val status = o.getString("status")
+                    require(surah in 1..114 && ayah >= 1) { "موضع حفظ غير صالح" }
+                    require(status in setOf("learning", "memorized", "review")) { "حالة حفظ غير صالحة" }
                     memo += MemorizationEntity(
-                        ayahId = o.getInt("ayah_id"), surah = o.getInt("surah"),
-                        ayah = o.getInt("ayah"), status = o.getString("status"),
-                        repetitions = o.optInt("repetitions"),
+                        ayahId = o.getInt("ayah_id"), surah = surah,
+                        ayah = ayah, status = status,
+                        repetitions = o.optInt("repetitions").coerceAtLeast(0),
                         nextReviewDay = o.optLong("next_review_day")
                     )
                 }
@@ -1135,11 +1147,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     active = o.optBoolean("active", true)
                 )
             }
-            dao.clearBookmarks(); dao.clearKv(); dao.clearMemorization(); dao.clearKhatmah()
-            bookmarks.forEach { dao.insertBookmark(it) }
-            kv.forEach { dao.putKv(it) }
-            memo.forEach { dao.upsertMemorization(it) }
-            khatmah?.let { dao.upsertKhatmah(it) }
+            khatmah?.let {
+                require(it.days in 1..3650 && it.currentPage in 1..604 &&
+                    it.completedPages in 0..604) { "بيانات الختمة غير صالحة" }
+            }
+            // Validate the entire backup before touching current data, then
+            // replace supported user data atomically. Any DB failure rolls back.
+            userDb.withTransaction {
+                dao.clearBookmarks()
+                dao.clearKv()
+                dao.clearMemorization()
+                dao.clearKhatmah()
+                bookmarks.forEach { dao.insertBookmark(it) }
+                kv.forEach { dao.putKv(it) }
+                memo.forEach { dao.upsertMemorization(it) }
+                khatmah?.let { dao.upsertKhatmah(it) }
+            }
             "تمت استعادة النسخة الاحتياطية بنجاح. ملفات الصوت المستوردة والمنزّلة " +
                 "لا تدخل في النسخة؛ استوردها أو نزّلها من جديد عند الحاجة."
         }
