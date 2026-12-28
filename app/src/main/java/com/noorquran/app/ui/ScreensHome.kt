@@ -130,7 +130,8 @@ fun HomeScreen(vm: AppViewModel) {
     val khatmah by vm.khatmah.collectAsState()
     val player by vm.player.collectAsState()
     val data = vm.mushafData
-    val daily = remember { vm.dailyVerse() }
+    val today = LocalDate.now()
+    val daily = remember(today) { vm.dailyVerse() }
     val lastSurah = settings["last_surah"]?.toIntOrNull()
     val lastAyah = settings["last_ayah"]?.toIntOrNull() ?: 1
     val lastPage = settings["last_page"]?.toIntOrNull() ?: 1
