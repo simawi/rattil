@@ -928,13 +928,16 @@ private fun MushafLineRow(
     val measurer = rememberTextMeasurer()
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // Margin gutter for hizb-quarter markers (printed Mushaf style).
-        Box(Modifier.width(22.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.width(34.dp).fillMaxHeight().clip(RoundedCornerShape(4.dp)),
+            contentAlignment = Alignment.Center
+        ) {
             val marker = (line as? MushafLine.AyahLine)?.segments
                 ?.firstNotNullOfOrNull { data.quarterMarker[it.ref] }
             if (marker != null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
-                        Modifier.size(8.dp).rotate(45f).background(colors.frameSoft)
+                        Modifier.size(7.dp).rotate(45f).background(colors.frameSoft)
                     )
                     Text(
                         when (marker.kind) {
@@ -943,7 +946,7 @@ private fun MushafLineRow(
                             "nisf" -> "نصف"
                             else -> "¾"
                         },
-                        color = colors.accent, fontSize = 8.sp,
+                        color = colors.accent, fontSize = 7.sp,
                         maxLines = 1, softWrap = false
                     )
                 }
