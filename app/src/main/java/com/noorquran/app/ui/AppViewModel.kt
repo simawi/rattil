@@ -570,6 +570,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var controller: MediaController? = null
     private val _player = MutableStateFlow(PlayerState())
     val player: StateFlow<PlayerState> = _player
+    private val _miniPlayerVisible = MutableStateFlow(true)
+    val miniPlayerVisible: StateFlow<Boolean> = _miniPlayerVisible
+    fun dismissMiniPlayer() { _miniPlayerVisible.value = false }
     private var sleepJob: Job? = null
     private var restoredOnce = false
 
@@ -634,6 +637,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun onItemChanged(mediaItem: MediaItem?) {
         val mediaId = mediaItem?.mediaId ?: return
+        _miniPlayerVisible.value = true
         val parts = mediaId.split("|")
         if (parts.size == 4 && parts[0] == "mp3q") {
             val code = parts[1]
