@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MenuBook
@@ -141,6 +142,7 @@ fun AppRoot(vm: AppViewModel) {
     val ready by vm.ready.collectAsState()
     val toast by vm.toast.collectAsState()
     val player by vm.player.collectAsState()
+    val miniPlayerVisible by vm.miniPlayerVisible.collectAsState()
     val context = LocalContext.current
     val screen = stack.last()
 
@@ -318,6 +320,12 @@ private fun MiniPlayerBar(vm: AppViewModel) {
             }
             IconButton(onClick = { vm.nextTrack() }) {
                 Icon(Icons.Filled.SkipNext, contentDescription = "التالي", tint = Ivory)
+            }
+            IconButton(
+                onClick = { vm.dismissMiniPlayer() },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = "إخفاء شريط التشغيل", tint = Ivory)
             }
         }
     }
