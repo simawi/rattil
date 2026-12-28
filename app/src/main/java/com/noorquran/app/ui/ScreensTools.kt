@@ -790,7 +790,7 @@ fun AdhkarScreen(vm: AppViewModel) {
                     listOf(Color(0xFF0B5A5E), Color(0xFF17A2A8))
                 ),
                 AdhkarCategory(
-                    "أدعية قرآنية", "دعاء الوسوسة في القراءة • الباب ٤٢", 42,
+                    "دعاء الوسوسة", "في الصلاة والقراءة • الباب ٤٢", 42,
                     Icons.Filled.MenuBook,
                     listOf(Color(0xFF7A5A08), Color(0xFFD9A91E))
                 ),
@@ -799,7 +799,7 @@ fun AdhkarScreen(vm: AppViewModel) {
                     listOf(Color(0xFF0A3A2B), Color(0xFF17877B))
                 ),
                 AdhkarCategory(
-                    "الرقية الشرعية", "ما يقول من أحس وجعًا • الباب ١٢٤", 124,
+                    "دعاء الألم", "ما يقول من أحس وجعًا • الباب ١٢٤", 124,
                     Icons.Filled.Healing,
                     listOf(Color(0xFF0B5A5E), Color(0xFF1FB6A6))
                 ),
