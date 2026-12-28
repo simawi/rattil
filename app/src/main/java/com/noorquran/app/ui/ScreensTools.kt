@@ -74,6 +74,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
@@ -822,7 +823,7 @@ fun AdhkarScreen(vm: AppViewModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         for (category in row) {
                             Box(
-                                Modifier.weight(1f).height(140.dp)
+                                Modifier.weight(1f).height(156.dp)
                                     .clip(RoundedCornerShape(22.dp))
                                     .background(Brush.linearGradient(category.gradient))
                                     .clickable {
@@ -848,13 +849,15 @@ fun AdhkarScreen(vm: AppViewModel) {
                                     Text(
                                         category.title, color = Ivory,
                                         fontFamily = AmiriQuranFamily,
-                                        fontWeight = FontWeight.Bold, fontSize = 19.sp,
-                                        maxLines = 1
+                                        fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                                        maxLines = 2, lineHeight = 21.sp,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         category.subtitle,
                                         color = Ivory.copy(alpha = 0.88f),
-                                        fontSize = 11.sp, maxLines = 1
+                                        fontSize = 11.sp, maxLines = 2, lineHeight = 14.sp,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -943,7 +946,7 @@ private fun AdhkarHeroCard(
     Box(
         Modifier
             .fillMaxWidth()
-            .height(104.dp)
+            .height(116.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(gradient))
             .clickable { onClick() }
@@ -962,9 +965,13 @@ private fun AdhkarHeroCard(
             Column {
                 Text(
                     title, color = Ivory, fontFamily = AmiriQuranFamily,
-                    fontWeight = FontWeight.Bold, fontSize = 27.sp
+                    fontWeight = FontWeight.Bold, fontSize = 25.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
-                Text(subtitle, color = Ivory.copy(alpha = 0.88f), fontSize = 13.sp)
+                Text(
+                    subtitle, color = Ivory.copy(alpha = 0.88f), fontSize = 12.sp,
+                    maxLines = 2, lineHeight = 15.sp, overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
