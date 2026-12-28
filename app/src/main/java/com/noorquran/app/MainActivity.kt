@@ -177,7 +177,7 @@ fun AppRoot(vm: AppViewModel) {
 
     val isTabRoot = TABS.any { it.screen == screen }
     val isMushaf = screen is Screen.Mushaf
-    val showMiniPlayer = player.hasItem && !isMushaf && screen !is Screen.Player
+    val showMiniPlayer = player.hasItem && miniPlayerVisible && !isMushaf && screen !is Screen.Player
 
     Scaffold(
         bottomBar = {
