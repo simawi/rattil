@@ -218,17 +218,17 @@ fun PrayerScreen(vm: AppViewModel) {
         if (lat == null || lon == null) {
             item {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
-                        Modifier.size(150.dp).clip(CircleShape)
+                        Modifier.size(112.dp).clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceVariant),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Filled.Mosque, contentDescription = null,
-                            tint = EmeraldLight, modifier = Modifier.size(84.dp)
+                            tint = EmeraldLight, modifier = Modifier.size(64.dp)
                         )
                         Icon(
                             Icons.Filled.LocationOn, contentDescription = null,
@@ -236,7 +236,7 @@ fun PrayerScreen(vm: AppViewModel) {
                                 .align(Alignment.BottomEnd).padding(10.dp)
                         )
                     }
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         "تحديد الموقع", fontWeight = FontWeight.Bold, fontSize = 22.sp
                     )
@@ -249,7 +249,7 @@ fun PrayerScreen(vm: AppViewModel) {
                         lineHeight = 25.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = {
                             val granted = ContextCompat.checkSelfPermission(
